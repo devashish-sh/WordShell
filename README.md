@@ -1,4 +1,4 @@
-# DiDicktionary v1.0.0
+# WordShell v1.0.0
 
 **Your Personal Vocabulary Companion** — an offline-first, modular open-source Python terminal
 dictionary combining **Open English WordNet**, **Kaikki.org / English Wiktionary**, and **Tatoeba**
@@ -36,7 +36,7 @@ into one clean single-panel terminal interface.
 ## Installation & Setup Commands
 
 ```bash
-# 1. Create a virtual environment and install DiDicktionary (Python >= 3.10, tested on 3.14)
+# 1. Create a virtual environment and install WordShell (Python >= 3.10, tested on 3.14)
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
@@ -67,7 +67,7 @@ dictionary
 ```
 
 ```text
-DiDicktionary v1.0.0
+WordShell v1.0.0
 Your Personal Vocabulary Companion
 
 dictionary >> search bank
@@ -106,8 +106,8 @@ pytest -v
 
 ## Licensing & Attribution
 
-Original DiDicktionary application code is licensed under the [MIT License](LICENSE). Each
+Original WordShell application code is licensed under the [MIT License](LICENSE). Each
 upstream linguistic dataset is stored in its own isolated local SQLite file (`wn.db`,
-`kaikki_en.db`, `tatoeba_en.db`) and attributed at runtime—DiDicktionary never redistributes a
+`kaikki_en.db`, `tatoeba_en.db`) and attributed at runtime—WordShell never redistributes a
 merged derivative database. See [ATTRIBUTION.md](ATTRIBUTION.md) and
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for complete details.

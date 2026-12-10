@@ -1,6 +1,6 @@
 # Attribution & Dataset Licensing
 
-DiDicktionary integrates open-source linguistic datasets and libraries without bundling upstream
+WordShell integrates open-source linguistic datasets and libraries without bundling upstream
 data in this repository. Each dataset is downloaded directly by the user from official upstream
 sources into its own separate local SQLite database to preserve individual dataset licenses and
 avoid unauthorized derivative database redistribution.
@@ -16,7 +16,7 @@ avoid unauthorized derivative database redistribution.
 - **Usage:** Provides English synsets, original lexical definitions, part-of-speech groupings,
   semantic relations (synonyms, antonyms, hypernyms, hyponyms, derivations), pronunciations
   (where available in OEWN+), and example sentences via the `wn` Python library.
-- **Modifications:** Original definitions are preserved verbatim. DiDicktionary derives concise
+- **Modifications:** Original definitions are preserved verbatim. WordShell derives concise
   beginner-friendly summaries deterministically at runtime without modifying the underlying OEWN
   database.
 

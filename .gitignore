@@ -29,3 +29,21 @@ data/
 *.tsv.bz2
 *.xml.gz
 *.part
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Additional local datasets and databases
+datasets/
+*.sqlite
+*.sqlite3
+*.download
+*.tmp
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
