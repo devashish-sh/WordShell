@@ -56,20 +56,21 @@ def test_word_card_renders_all_sections_and_attribution(
     console = Console(record=True, width=100)
     render_word_entry(entry, console)
     output = console.export_text()
-    flat_output = " ".join(output.replace("│", " ").split())
+    flat_output = " ".join(output.split())
 
-    assert "WordShell" in output
-    assert "Bank" in output
-    assert "NOUN · VERB" in output
-    assert "Other representations of the same word" in output
-    assert "Original:" in output
-    assert "Example:" in output
-    assert "Related words" in output
+    assert "BANK" in output
+    assert "PRONUNCIATION" in output
+    assert "MEANING" in output
+    assert "Simple meaning" in output
+    assert "Original definition" in output
+    assert "EXAMPLE" in output
+    assert "SYNONYMS" in output
+    assert "OTHER CONTEXTS" in output
     assert "Tatoeba (@CK, CC BY 2.0 FR)" in flat_output
     assert "Open English WordNet" in flat_output
     assert "CC BY 4.0" in flat_output
-    assert "sloping land" in flat_output
-    assert "tip laterally" in flat_output
+    assert "sloping land" in flat_output.lower()
+    assert "tip laterally" in flat_output.lower()
 
 
 def test_cli_history_history_details_fav_and_credits(tmp_path: Path) -> None:

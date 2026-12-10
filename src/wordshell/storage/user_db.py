@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from wordshell.models import (
     normalize_word,
 )
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def _utc_now() -> str:
@@ -78,7 +79,8 @@ class UserDatabase:
                         cache_key TEXT PRIMARY KEY,
                         dataset_fingerprint TEXT NOT NULL,
                         payload_json TEXT NOT NULL,
-                        cached_at TEXT NOT NULL
+                        cached_at TEXT NOT NULL,
+                        expires_epoch REAL
                     );
 
                     CREATE TABLE IF NOT EXISTS dataset_meta (
@@ -94,9 +96,17 @@ class UserDatabase:
                         size_bytes INTEGER NOT NULL DEFAULT 0
                     );
 
-                    PRAGMA user_version = 1;
+                    PRAGMA user_version = 2;
                     """
                 )
+            elif current_version < 2:
+                cols = {
+                    str(row["name"])
+                    for row in conn.execute("PRAGMA table_info(lookup_cache)").fetchall()
+                }
+                if "expires_epoch" not in cols:
+                    conn.execute("ALTER TABLE lookup_cache ADD COLUMN expires_epoch REAL")
+                conn.execute("PRAGMA user_version = 2")
 
     # ------------------------------------------------------------------
     # Search history
@@ -297,18 +307,30 @@ class UserDatabase:
     # ------------------------------------------------------------------
     # Ephemeral lookup cache (invalidated automatically when datasets change)
     # ------------------------------------------------------------------
-    def get_cached_entry(self, cache_key: str, dataset_fingerprint: str) -> WordEntry | None:
-        """Return a cached WordEntry if its dataset fingerprint still matches."""
+    def get_cached_entry(
+        self,
+        cache_key: str,
+        dataset_fingerprint: str,
+        *,
+        allow_expired: bool = False,
+        now_epoch: float | None = None,
+    ) -> WordEntry | None:
+        """Return a cached WordEntry if its dataset fingerprint and TTL still match."""
         with self._connect() as conn:
             row = conn.execute(
                 """
-                SELECT payload_json FROM lookup_cache
+                SELECT payload_json, expires_epoch FROM lookup_cache
                 WHERE cache_key = ? AND dataset_fingerprint = ?
                 """,
                 (cache_key, dataset_fingerprint),
             ).fetchone()
         if row is None:
             return None
+        expires_epoch = row["expires_epoch"]
+        if expires_epoch is not None and not allow_expired:
+            now = time.time() if now_epoch is None else now_epoch
+            if now >= float(expires_epoch):
+                return None
         try:
             return WordEntry.from_dict(json.loads(row["payload_json"]))
         except (json.JSONDecodeError, KeyError, TypeError):
@@ -319,20 +341,30 @@ class UserDatabase:
         cache_key: str,
         dataset_fingerprint: str,
         entry: WordEntry,
+        *,
+        ttl_seconds: int | None = None,
+        now_epoch: float | None = None,
     ) -> None:
         """Store a composed WordEntry snapshot in the local lookup cache."""
         payload = json.dumps(entry.to_dict(), ensure_ascii=False)
+        expires_epoch: float | None = None
+        if ttl_seconds is not None:
+            now = time.time() if now_epoch is None else now_epoch
+            expires_epoch = now + max(0, int(ttl_seconds))
         with self._connect() as conn:
             conn.execute(
                 """
-                INSERT INTO lookup_cache (cache_key, dataset_fingerprint, payload_json, cached_at)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO lookup_cache (
+                    cache_key, dataset_fingerprint, payload_json, cached_at, expires_epoch
+                )
+                VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT(cache_key) DO UPDATE SET
                     dataset_fingerprint = excluded.dataset_fingerprint,
                     payload_json = excluded.payload_json,
-                    cached_at = excluded.cached_at
+                    cached_at = excluded.cached_at,
+                    expires_epoch = excluded.expires_epoch
                 """,
-                (cache_key, dataset_fingerprint, payload, _utc_now()),
+                (cache_key, dataset_fingerprint, payload, _utc_now(), expires_epoch),
             )
 
     def invalidate_cache(self) -> int:

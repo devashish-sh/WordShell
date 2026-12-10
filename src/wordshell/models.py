@@ -152,8 +152,10 @@ class Sense:
     examples: list[Example] = field(default_factory=list)
     relations: SenseRelations = field(default_factory=SenseRelations)
     frequency_rank: int | None = None
+    corpus_count: int = 0
     meaning_label: str = ""
     simple_explanation: str = ""
+    is_simplified: bool = False
     contextual_example: Example | None = None
     more_examples: list[Example] = field(default_factory=list)
 
@@ -169,8 +171,10 @@ class Sense:
             "examples": [ex.to_dict() for ex in self.examples],
             "relations": self.relations.to_dict(),
             "frequency_rank": self.frequency_rank,
+            "corpus_count": self.corpus_count,
             "meaning_label": self.meaning_label,
             "simple_explanation": self.simple_explanation,
+            "is_simplified": self.is_simplified,
             "contextual_example": (
                 self.contextual_example.to_dict() if self.contextual_example else None
             ),
@@ -191,8 +195,10 @@ class Sense:
             examples=[Example.from_dict(e) for e in data.get("examples", [])],
             relations=SenseRelations.from_dict(data.get("relations", {})),
             frequency_rank=data.get("frequency_rank"),
+            corpus_count=int(data.get("corpus_count", 0)),
             meaning_label=data.get("meaning_label", ""),
             simple_explanation=data.get("simple_explanation", ""),
+            is_simplified=bool(data.get("is_simplified", False)),
             contextual_example=Example.from_dict(ctx_raw) if ctx_raw else None,
             more_examples=[Example.from_dict(e) for e in data.get("more_examples", [])],
         )
@@ -207,6 +213,7 @@ class SimpleExplanation:
     sense_id: str | None = None
     provider: str = "deterministic"
     is_ai_generated: bool = False
+    is_simplified: bool = True
     alternate_pos_meanings: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -214,7 +221,39 @@ class SimpleExplanation:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> SimpleExplanation:
-        return cls(**data)
+        return cls(
+            text=data["text"],
+            pos=data.get("pos", ""),
+            sense_id=data.get("sense_id"),
+            provider=data.get("provider", "deterministic"),
+            is_ai_generated=bool(data.get("is_ai_generated", False)),
+            is_simplified=bool(data.get("is_simplified", True)),
+            alternate_pos_meanings=dict(data.get("alternate_pos_meanings", {})),
+        )
+
+
+@dataclass(frozen=True)
+class GrammarInfo:
+    """Grammatical and morphological metadata for a searched word."""
+
+    inflection_note: str = ""
+    base_lemma: str = ""
+    word_forms: list[str] = field(default_factory=list)
+
+    @property
+    def has_content(self) -> bool:
+        return bool(self.inflection_note or self.word_forms)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> GrammarInfo:
+        return cls(
+            inflection_note=str(data.get("inflection_note", "")),
+            base_lemma=str(data.get("base_lemma", "")),
+            word_forms=list(data.get("word_forms", [])),
+        )
 
 
 @dataclass
@@ -226,6 +265,7 @@ class WordEntry:
     lemma: str
     senses: list[Sense] = field(default_factory=list)
     pronunciations: list[Pronunciation] = field(default_factory=list)
+    grammar: GrammarInfo | None = None
     simple_explanation: SimpleExplanation | None = None
     spotlight_example: Example | None = None
     examples: list[Example] = field(default_factory=list)
@@ -293,6 +333,7 @@ class WordEntry:
             "lemma": self.lemma,
             "senses": [s.to_dict() for s in self.senses],
             "pronunciations": [p.to_dict() for p in self.pronunciations],
+            "grammar": self.grammar.to_dict() if self.grammar else None,
             "simple_explanation": (
                 self.simple_explanation.to_dict() if self.simple_explanation else None
             ),
@@ -310,12 +351,14 @@ class WordEntry:
     def from_dict(cls, data: dict[str, Any]) -> WordEntry:
         simple_raw = data.get("simple_explanation")
         spot_raw = data.get("spotlight_example")
+        grammar_raw = data.get("grammar")
         return cls(
             query=data["query"],
             headword=data["headword"],
             lemma=data["lemma"],
             senses=[Sense.from_dict(s) for s in data.get("senses", [])],
             pronunciations=[Pronunciation.from_dict(p) for p in data.get("pronunciations", [])],
+            grammar=GrammarInfo.from_dict(grammar_raw) if grammar_raw else None,
             simple_explanation=SimpleExplanation.from_dict(simple_raw) if simple_raw else None,
             spotlight_example=Example.from_dict(spot_raw) if spot_raw else None,
             examples=[Example.from_dict(e) for e in data.get("examples", [])],

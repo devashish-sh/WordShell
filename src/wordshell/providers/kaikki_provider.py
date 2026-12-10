@@ -26,6 +26,17 @@ KAIKKI_SOURCE_NAME = "Kaikki.org / Wiktionary"
 KAIKKI_LICENSE_NAME = "CC BY-SA 4.0 & GFDL"
 
 
+def _prefix_upper_bound(prefix: str) -> str | None:
+    """Return the exclusive Unicode upper bound for a binary B-tree prefix range scan."""
+    if not prefix:
+        return None
+    for idx in range(len(prefix) - 1, -1, -1):
+        code_point = ord(prefix[idx])
+        if code_point < 0x10FFFF:
+            return prefix[:idx] + chr(code_point + 1)
+    return None
+
+
 class KaikkiProvider:
     """Offline dictionary provider backed by locally indexed `kaikki_en.db`."""
 
@@ -115,12 +126,16 @@ class KaikkiProvider:
         pronunciations: list[Pronunciation] = []
         all_examples: list[Example] = []
         word_forms: list[str] = []
+        forms_by_pos: dict[str, list[str]] = {}
+        grammar_notes: list[tuple[str, str, list[str]]] = []
+        primary_pos_in_source: str | None = None
 
         seen_pron: set[tuple[str, str | None]] = set()
         seen_forms: set[str] = set()
         query_exclude = {norm, normalize_word(primary_word)}
 
         for row in rows:
+            row_word = str(row["word"])
             row_pos = normalize_pos(str(row["pos"]))
             if norm_pos and row_pos != norm_pos:
                 continue
@@ -132,35 +147,43 @@ class KaikkiProvider:
             except (zlib.error, json.JSONDecodeError, UnicodeDecodeError):
                 continue
 
-            # Pronunciations
-            for p_item in payload.get("p", []):
-                ipa = str(p_item.get("ipa") or "").strip()
-                if not ipa:
-                    continue
-                variety = str(p_item.get("v") or "").strip() or None
-                pkey = (ipa, variety)
-                if pkey not in seen_pron:
-                    seen_pron.add(pkey)
+            # Pronunciations (only attach IPA belonging to the queried word spelling,
+            # never inherited from a different base lemma fallback).
+            if normalize_word(row_word) == norm:
+                for p_item in payload.get("p", []):
+                    ipa = str(p_item.get("ipa") or "").strip()
+                    if not ipa:
+                        continue
+                    variety = str(p_item.get("v") or "").strip() or None
                     fmt = format_ipa_pronunciation(ipa)
-                    pronunciations.append(
-                        Pronunciation(
-                            ipa=ipa,
-                            variety=variety,
-                            notation="IPA",
-                            source=KAIKKI_SOURCE_NAME,
-                            respelling=fmt.respelling,
-                            syllables=fmt.syllables,
-                            syllable_count=fmt.syllable_count,
+                    clean_ipa = fmt.ipa or ipa
+                    pkey = (clean_ipa.strip("/[]"), variety)
+                    if pkey not in seen_pron:
+                        seen_pron.add(pkey)
+                        pronunciations.append(
+                            Pronunciation(
+                                ipa=clean_ipa,
+                                variety=variety,
+                                notation="IPA",
+                                source=KAIKKI_SOURCE_NAME,
+                                respelling=fmt.respelling,
+                                syllables=fmt.syllables,
+                                syllable_count=fmt.syllable_count,
+                            )
                         )
-                    )
 
-            # Word forms
+            # Word forms (both flat and grouped by POS for reliable grammar display)
+            pos_forms_bucket = forms_by_pos.setdefault(row_pos, [])
+            pos_seen = {f.lower() for f in pos_forms_bucket}
             for fval in payload.get("f", []):
                 clean_f = str(fval).strip()
                 fkey = clean_f.lower()
                 if clean_f and fkey not in seen_forms:
                     seen_forms.add(fkey)
                     word_forms.append(clean_f)
+                if clean_f and fkey not in pos_seen:
+                    pos_seen.add(fkey)
+                    pos_forms_bucket.append(clean_f)
 
             entry_syn = [
                 str(x) for x in payload.get("syn", []) if str(x).lower() not in query_exclude
@@ -170,9 +193,28 @@ class KaikkiProvider:
             ]
 
             raw_senses = payload.get("s", [])
-            non_form_senses = [
-                s for s in raw_senses if "form-of" not in {str(t).lower() for t in s.get("t", [])}
-            ]
+            non_form_senses: list[dict[str, Any]] = []
+            for s_raw in raw_senses:
+                raw_tags = [str(t) for t in s_raw.get("t", [])]
+                lower_tags = {t.lower() for t in raw_tags}
+                raw_gloss = str(s_raw.get("g") or "").strip()
+                if "form-of" in lower_tags:
+                    if raw_gloss:
+                        grammar_notes.append((row_pos, raw_gloss, raw_tags))
+                else:
+                    non_form_senses.append(s_raw)
+
+            # Record Wiktionary's lexicographer-ordered primary POS for the exact
+            # non-acronym, non-proper-noun lowercase entry.
+            if (
+                primary_pos_in_source is None
+                and non_form_senses
+                and row_word.lower() == norm
+                and not row_word.isupper()
+                and row_pos != "proper noun"
+            ):
+                primary_pos_in_source = row_pos
+
             effective_senses = non_form_senses if non_form_senses else raw_senses
 
             entry_id = int(row["id"])
@@ -239,8 +281,47 @@ class KaikkiProvider:
             pronunciations=pronunciations,
             examples=all_examples,
             forms=word_forms,
+            forms_by_pos=forms_by_pos,
+            grammar_notes=grammar_notes,
+            primary_pos_in_source=primary_pos_in_source,
             attribution=self.attribution(),
         )
+
+    def lookup_forms_by_pos(self, word: str) -> dict[str, list[str]]:
+        """Fast indexed lookup of inflected word forms grouped by POS for a base lemma."""
+        norm = normalize_word(word)
+        if not norm or not self.is_available():
+            return {}
+        forms_by_pos: dict[str, list[str]] = {}
+        try:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT word, pos, payload_zlib FROM entries WHERE word_lower = ?",
+                    (norm,),
+                ).fetchall()
+        except sqlite3.Error:
+            return {}
+
+        for row in rows:
+            row_word = str(row["word"])
+            if row_word.isupper() and not norm.isupper():
+                continue
+            row_pos = normalize_pos(str(row["pos"]))
+            try:
+                payload: dict[str, Any] = json.loads(
+                    zlib.decompress(row["payload_zlib"]).decode("utf-8")
+                )
+            except (zlib.error, json.JSONDecodeError, UnicodeDecodeError):
+                continue
+            bucket = forms_by_pos.setdefault(row_pos, [])
+            seen = {f.lower() for f in bucket}
+            for fval in payload.get("f", []):
+                clean_f = str(fval).strip()
+                fkey = clean_f.lower()
+                if clean_f and fkey not in seen:
+                    seen.add(fkey)
+                    bucket.append(clean_f)
+        return forms_by_pos
 
     def suggest(self, word: str, *, limit: int = 5) -> list[str]:
         norm = normalize_word(word)
@@ -253,10 +334,28 @@ class KaikkiProvider:
         try:
             with self._connect() as conn:
                 for plen in prefix_lengths:
-                    rows = conn.execute(
-                        "SELECT DISTINCT word FROM entries WHERE word_lower LIKE ? LIMIT 400",
-                        (f"{norm[:plen]}%",),
-                    ).fetchall()
+                    prefix = norm[:plen]
+                    if not prefix:
+                        continue
+                    upper = _prefix_upper_bound(prefix)
+                    if upper is not None:
+                        rows = conn.execute(
+                            """
+                            SELECT DISTINCT word FROM entries
+                            WHERE word_lower >= ? AND word_lower < ?
+                            LIMIT 400
+                            """,
+                            (prefix, upper),
+                        ).fetchall()
+                    else:
+                        rows = conn.execute(
+                            """
+                            SELECT DISTINCT word FROM entries
+                            WHERE word_lower >= ?
+                            LIMIT 400
+                            """,
+                            (prefix,),
+                        ).fetchall()
                     for row in rows:
                         val = str(row["word"]).strip()
                         key = val.lower()

@@ -23,6 +23,9 @@ class ProviderResult:
     pronunciations: list[Pronunciation] = field(default_factory=list)
     examples: list[Example] = field(default_factory=list)
     forms: list[str] = field(default_factory=list)
+    forms_by_pos: dict[str, list[str]] = field(default_factory=dict)
+    grammar_notes: list[tuple[str, str, list[str]]] = field(default_factory=list)
+    primary_pos_in_source: str | None = None
     attribution: Attribution | None = None
 
 

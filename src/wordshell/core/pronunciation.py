@@ -11,6 +11,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+# Tie-bars and narrow phonetic combining marks stripped prior to respelling.
+_TIE_BARS = ("\u0361", "\u035c")  # combining double inverted breve (͡) & double breve below (͜)
+_STRIP_COMBINING_RE = re.compile(r"[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff]")
+
 # Ordered longest-first IPA tokens -> easy-to-read English phonetic respelling.
 _IPA_MAP: list[tuple[str, str]] = [
     # Triphthongs / R-colored / Diphthongs
@@ -46,9 +50,12 @@ _IPA_MAP: list[tuple[str, str]] = [
     ("ʃ", "sh"),
     ("ʒ", "zh"),
     ("ɹ", "r"),
+    ("ɻ", "r"),
     ("ɾ", "r"),
+    ("ɫ", "l"),
     ("ɡ", "g"),
     ("j", "y"),
+    ("ʋ", "v"),
     ("ʔ", ""),
     # Short vowels
     ("æ", "a"),
@@ -58,21 +65,24 @@ _IPA_MAP: list[tuple[str, str]] = [
     ("ɛ", "eh"),
     ("e", "eh"),
     ("ɪ", "ih"),
+    ("ɨ", "ih"),
     ("i", "ee"),
     ("ʊ", "oo"),
+    ("ʉ", "oo"),
     ("u", "oo"),
     ("ʌ", "uh"),
+    ("ɐ", "uh"),
     ("ə", "uh"),
+    ("ɵ", "uh"),
     ("ɜ", "ur"),
     ("a", "ah"),
     ("o", "oh"),
-    # Length / diacritics stripped after mapping
+    # Length / modifier letters stripped after mapping
     ("ː", ""),
     ("ˑ", ""),
-    ("̩", ""),
-    ("̯", ""),
     ("ʰ", ""),
-    ("̃", ""),
+    ("ʷ", ""),
+    ("ʲ", ""),
 ]
 
 # IPA vowel nucleus pattern (diphthongs/long vowels counted as a single nucleus).
@@ -182,21 +192,58 @@ class FormattedPronunciation:
     syllable_count: int
 
 
-def _clean_ipa(raw_ipa: str) -> str:
+def _strip_ipa_wrappers(raw_ipa: str) -> tuple[str, bool]:
+    """Unwrap nested `/.../` and `[...]` brackets, tracking whether transcription is phonetic."""
     text = raw_ipa.strip()
-    if (text.startswith("/") and text.endswith("/")) or (
-        text.startswith("[") and text.endswith("]")
-    ):
-        text = text[1:-1].strip()
-    return text
+    is_phonetic = False
+    while len(text) >= 2:
+        if text[0] == "/" and text[-1] == "/":
+            text = text[1:-1].strip()
+        elif text[0] == "[" and text[-1] == "]":
+            is_phonetic = True
+            text = text[1:-1].strip()
+        else:
+            break
+    # Clean any stray unbalanced outer delimiter fragments.
+    text = text.strip("/[] ")
+    return text, is_phonetic
+
+
+def normalize_ipa_display(raw_ipa: str) -> str:
+    """Return cleanly wrapped IPA (`/…/` or `[…]`) with no nested or duplicated brackets."""
+    body, is_phonetic = _strip_ipa_wrappers(raw_ipa)
+    if not body:
+        return ""
+    return f"[{body}]" if is_phonetic else f"/{body}/"
+
+
+def _clean_ipa(raw_ipa: str) -> str:
+    body, _ = _strip_ipa_wrappers(raw_ipa)
+    return body
+
+
+def _normalize_for_phonetic_parse(ipa_body: str) -> str:
+    """Remove tie-bars and combining phonetic diacritics so affricates/vowels match cleanly."""
+    cleaned = ipa_body
+    for tie in _TIE_BARS:
+        cleaned = cleaned.replace(tie, "")
+    # Preserve syllabic consonant marker U+0329 only long enough for nucleus counting if needed;
+    # here strip combining diacritics cleanly.
+    return _STRIP_COMBINING_RE.sub("", cleaned)
 
 
 def _count_ipa_syllables(ipa_body: str) -> int:
     """Count syllables from IPA vowel nuclei (guaranteed >= 1 for non-empty IPA)."""
     if not ipa_body:
         return 0
-    # Strip stress & separator marks first so diphthongs match cleanly.
+    # Strip tie-bars, stress & separator marks first so diphthongs match cleanly.
     stripped = ipa_body.replace(".", "").replace("ˈ", "").replace("ˌ", "")
+    for tie in _TIE_BARS:
+        stripped = stripped.replace(tie, "")
+    # Strip non-syllabic & modifier combining marks except syllabic U+0329.
+    stripped = "".join(
+        ch for ch in stripped if ch == "\u0329" or not _STRIP_COMBINING_RE.fullmatch(ch)
+    )
     matches = _VOWEL_NUCLEUS_RE.findall(stripped)
     return max(1, len(matches))
 
@@ -281,7 +328,7 @@ def _split_ipa_syllables(ipa_body: str) -> list[str]:
 def _ipa_syllable_to_respelling(ipa_syl: str, *, multisyllable: bool) -> str:
     """Convert a single IPA syllable into an easy-to-read English phonetic spelling."""
     primary_stressed = "ˈ" in ipa_syl
-    s = ipa_syl.replace("ˈ", "").replace("ˌ", "").replace(".", "")
+    s = _normalize_for_phonetic_parse(ipa_syl.replace("ˈ", "").replace("ˌ", "").replace(".", ""))
 
     out: list[str] = []
     i = 0
@@ -312,12 +359,15 @@ def format_ipa_pronunciation(raw_ipa: str) -> FormattedPronunciation:
 
     One-syllable words are never artificially split into multiple syllables.
     """
-    body = _clean_ipa(raw_ipa)
+    body, is_phonetic = _strip_ipa_wrappers(raw_ipa)
     if not body:
         return FormattedPronunciation(ipa="", respelling="", syllables=[], syllable_count=0)
 
-    formatted_ipa = f"/{body}/"
-    ipa_syllables = _split_ipa_syllables(body)
+    formatted_ipa = f"[{body}]" if is_phonetic else f"/{body}/"
+    parse_body = body
+    for tie in _TIE_BARS:
+        parse_body = parse_body.replace(tie, "")
+    ipa_syllables = _split_ipa_syllables(parse_body)
     syl_count = len(ipa_syllables)
     multisyllable = syl_count > 1
 

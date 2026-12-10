@@ -23,11 +23,19 @@ into one clean single-panel terminal interface.
   - Typing `exit`, `quit`, or pressing `Ctrl+D` **automatically closes** that window.
   - Pass `--inline` (or `--no-window`) to stay in your current terminal; SSH/headless environments
     automatically fall back to inline mode.
-- **Single-Panel Document-Style Word Presentation:**
-  - Every word lookup renders inside **one outer Rich `Panel`** with zero nested boxes: bold word
-    heading, POS summary, IPA + easy-to-read phonetic respelling + syllable count/division (never
-    artificially splitting one-syllable words), numbered distinct meanings (`01.`, `02.`, …),
-    sense-specific **Related words** table, bulleted **More examples**, and source/license credits.
+- **Hybrid Online + Offline Search (`--auto`, `--online`, `--offline`):**
+  - **`auto` (default):** Searches local SQLite datasets first, enriches with public open online
+    APIs (`Free Dictionary API / Wiktionary`, `Wiktionary REST API`, `Tatoeba API`), deduplicates
+    identical senses, and caches results persistently in `cache/online_cache.db` (7-day TTL).
+    Gracefully continues offline if internet access fails.
+  - **`--online`:** Prioritizes online providers with local databases as fallback.
+  - **`--offline`:** Never makes network requests; uses local datasets and previously cached online
+    entries.
+- **Minimal Dashed Terminal UI:**
+  - Clean editorial output separated by horizontal dashed lines (`----...`) with zero nested boxes
+    or decorative clutter: centered bold blue word heading, restrained neutral palette, genuine
+    synonyms only, and strict conditional sections (missing IPA, examples, synonyms, or extra
+    contexts are omitted completely rather than displaying empty headings or placeholders).
 - **SQLite History, Favorites & Safe Dataset Management:**
   - Separate `user_data.db` storing a clean 2-column default history table (`Word`,
     `Simple Meaning`), detailed history (`history-details`), favorites, version-fingerprinted
@@ -40,48 +48,37 @@ into one clean single-panel terminal interface.
 ## Example Output
 
 ```text
-╭───────────────────────────────── WordShell ──────────────────────────────────╮
-│                                                                              │
-│  Ephemeral                                                                   │
-│  ADJECTIVE · NOUN                                                            │
-│                                                                              │
-│  /ɛˈfɛ.mə.ɹəl/  ·  /əˈfɛ.mə.ɹəl/                                             │
-│  Pronunciation: eh-FEH-muh-ruhl · 4 syllables (eh · FEH · muh · ruhl)        │
-│                                                                              │
-│  ──────────────────────────────────────────────────────────────────────────  │
-│  Other representations of the same word                                      │
-│                                                                              │
-│  01. Ephemeral — Lasting a very short time  (oewn-01760804-s)                │
-│  Adjective · Descriptive                                                     │
-│  Lasting a very short time.                                                  │
-│  Original: lasting a very short time  [Open English WordNet]                 │
-│  Example: "It is a time which gives stern warning to those who worship       │
-│  transient, ephemeral beloveds."  — Tatoeba (@kiryopi, CC BY 2.0 FR)         │
-│                                                                              │
-│  02. Ephemeral — Anything short-lived  (oewn-02163730-n)                     │
-│  Noun · Animal / Biology                                                     │
-│  Anything short-lived, as an insect that lives only for a day in its winged  │
-│  form.                                                                       │
-│  Original: anything short-lived, as an insect that lives only for a day in   │
-│  its winged form  [Open English WordNet]                                     │
-│  Example: Mayflies are ephemeral. As adults they live but a day. Sometimes   │
-│  it's a rainy day.  — Tatoeba (@halfb1t, CC BY 2.0 FR)                       │
-│                                                                              │
-│  ──────────────────────────────────────────────────────────────────────────  │
-│  Related words                                                               │
-│                                                                              │
-│   Meaning                        Related words                               │
-│   ────────────────────────────────────────────────────────────────────────   │
-│   01. Lasting a very short       passing, short-lived, transient,            │
-│   time (adjective)               transitory, fugacious, impermanent,         │
-│                                  temporary                                   │
-│   02. Anything short-lived       ephemeron, insect                           │
-│   (noun)                                                                     │
-│                                                                              │
-│  Sources: Open English WordNet 2025+ (CC BY 4.0) · Kaikki.org / Wiktionary   │
-│  2026-12-10 (CC BY-SA 4.0 & GFDL) · Tatoeba 2026-12-10 (CC BY 2.0 FR)        │
-│                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────╯
+----------------------------------------------------------------------
+                               EMPATHY
+----------------------------------------------------------------------
+
+PRONUNCIATION
+/ˈɛmpəθi/  ·  EHM-puh-thee
+
+MEANING
+
+Simple meaning
+Understanding and entering into another's feelings.
+
+Original definition
+understanding and entering into another's feelings  [Open English WordNet]
+
+EXAMPLE
+
+"Sami has no empathy for people's feelings whatsoever."
+— Tatoeba (@OsoHombre, CC BY 2.0 FR)
+
+OTHER CONTEXTS
+
+01. Identification (noun)
+Identification with or understanding of the thoughts, feelings, or emotional
+state of another person.  [Kaikki.org / Wiktionary]
+"She had a lot of empathy for her neighbor; she knew what it was like to lose a
+parent too."  — Kaikki.org / Wiktionary (CC BY-SA 4.0 & GFDL)
+
+----------------------------------------------------------------------
+Sources: Open English WordNet 2025+ (CC BY 4.0) · Kaikki.org / Wiktionary
+2026-12-10 (CC BY-SA 4.0 & GFDL) · Tatoeba 2026-12-10 (CC BY 2.0 FR)
 ```
 
 ## Installation
@@ -148,7 +145,7 @@ wordshell --inline
 
 | REPL Command | Description |
 | :--- | :--- |
-| `search <word>` | Look up a word offline (supports `--pos noun\|verb\|adjective\|adverb` and `--all`) |
+| `search <word>` | Look up a word (`--online`, `--offline`, `--auto`, `--pos <pos>`, `--all`) |
 | `history` | Show previous words and simple meanings (**Word** and **Simple Meaning** columns only) |
 | `history-details` | Show detailed history (POS, IPA, favorite star, lookup count, last looked up) |
 | `favorites` | List saved favorite words |
@@ -163,6 +160,9 @@ wordshell --inline
 ### One-Shot CLI Mode (`wordshell`, `dictionary`)
 
 ```bash
+wordshell search empathy               # Auto mode (offline-first + online enrichment)
+wordshell search empathy --online      # Prioritize online dictionary providers
+wordshell search empathy --offline     # Strictly offline (zero network requests)
 wordshell bank
 wordshell lookup ephemeral --all
 wordshell search running --pos verb
@@ -188,8 +188,10 @@ Each dataset lives in its own isolated SQLite file and is composed only ephemera
 query time:
 
 ```text
-~/.local/share/wordshell/
-├── user_data.db                  # Personal history, favorites, lookup cache, dataset metadata
+~/.local/share/wordshell/  (or $WORDSHELL_DATA_DIR)
+├── user_data.db                  # Personal history, favorites, dataset metadata
+├── cache/
+│   └── online_cache.db           # Persistent TTL cache for online API lookups (available offline)
 └── datasets/
     ├── wn/wn.db                  # Open English WordNet (CC BY 4.0)
     ├── kaikki/kaikki_en.db       # Kaikki.org / English Wiktionary (CC BY-SA 4.0 & GFDL)

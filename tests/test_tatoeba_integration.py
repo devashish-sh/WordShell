@@ -17,7 +17,7 @@ from wordshell.ingestion.tatoeba_setup import setup_tatoeba
 from wordshell.providers.kaikki_provider import KaikkiProvider
 from wordshell.providers.tatoeba_provider import TatoebaProvider
 from wordshell.storage.user_db import UserDatabase
-from wordshell.ui.word_view import build_word_panel
+from wordshell.ui.word_view import build_word_renderable
 
 
 def _write_sample_tatoeba_bz2(path: Path) -> Path:
@@ -131,13 +131,14 @@ def test_separate_datasets_compose_at_runtime_with_full_attribution(
     assert river_sense.contextual_example is not None
     assert river_sense.contextual_example.author == "tom_user"
 
-    # Single-panel layout renders both licenses and contributor usernames cleanly.
-    panel = build_word_panel(entry)
+    # Minimal dashed layout renders both licenses and contributor usernames cleanly.
+    renderable = build_word_renderable(entry, width=70)
     out_console = Console(record=True, width=100)
-    out_console.print(panel)
+    out_console.print(renderable)
     rendered = out_console.export_text()
-    flat = " ".join(rendered.replace("│", " ").split())
-    assert rendered.count("╭") == 1
+    flat = " ".join(rendered.split())
+    assert "-" * 70 in rendered
+    assert "╭" not in rendered
     assert "@CK" in flat
     assert "@tom_user" in flat
     assert "CC BY-SA 4.0 & GFDL" in flat

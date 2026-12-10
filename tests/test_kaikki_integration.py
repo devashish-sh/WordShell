@@ -14,7 +14,7 @@ from wordshell.core.orchestrator import LookupOrchestrator
 from wordshell.ingestion.kaikki_setup import setup_kaikki
 from wordshell.providers.kaikki_provider import KaikkiProvider
 from wordshell.storage.user_db import UserDatabase
-from wordshell.ui.word_view import build_word_panel
+from wordshell.ui.word_view import build_word_renderable
 
 
 def _write_sample_kaikki_gz(path: Path) -> Path:
@@ -108,11 +108,12 @@ def test_kaikki_setup_lookup_inflections_and_suggestions(
     entry = orch.lookup("podcast")
     assert entry.found is True
     assert any(a.license_name == "CC BY-SA 4.0 & GFDL" for a in entry.attributions)
-    panel = build_word_panel(entry)
+    renderable = build_word_renderable(entry, width=70)
     c_out = Console(record=True, width=90)
-    c_out.print(panel)
+    c_out.print(renderable)
     rendered = c_out.export_text()
-    assert rendered.count("╭") == 1
+    assert "-" * 70 in rendered
+    assert "╭" not in rendered
     assert "Kaikki.org / Wiktionary" in rendered
     assert "CC BY-SA 4.0" in rendered
 
@@ -130,10 +131,12 @@ def test_cli_setup_and_lookup_kaikki_offline(tmp_path: Path) -> None:
     assert "Installed Kaikki English" in c_setup.export_text()
 
     c_lookup = Console(record=True, width=90)
-    rc_l = run_cli(["--data-dir", str(data_dir), "lookup", "podcast"], console=c_lookup)
+    rc_l = run_cli(
+        ["--data-dir", str(data_dir), "lookup", "podcast", "--offline"], console=c_lookup
+    )
     assert rc_l == 0
     out = c_lookup.export_text()
-    assert "Podcast" in out
+    assert "PODCAST" in out
     assert "audio program" in out
     assert "Kaikki.org / Wiktionary" in out
 

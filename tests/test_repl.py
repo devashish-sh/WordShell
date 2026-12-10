@@ -63,7 +63,7 @@ def test_repl_full_interactive_session_commands(
     output = console.export_text()
     assert "WordShell v1.0.0" in output
     assert "Your Personal Vocabulary Companion" in output
-    assert "Bank" in output
+    assert "BANK" in output
     assert "Search History" in output
     assert "Detailed Search History" in output
     assert "river or money" in output

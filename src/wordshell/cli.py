@@ -5,33 +5,22 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
-
-from rich.console import Console
+from typing import TYPE_CHECKING
 
 from wordshell import __version__
 from wordshell.config import DEFAULT_OEWN_VERSION, AppPaths, resolve_app_paths
-from wordshell.core.orchestrator import LookupOrchestrator
-from wordshell.ingestion.dataset_manager import DatasetError
-from wordshell.ingestion.kaikki_setup import setup_kaikki
-from wordshell.ingestion.oewn_setup import setup_oewn
-from wordshell.ingestion.tatoeba_setup import setup_tatoeba
 from wordshell.launcher import (
     has_gui_display,
     is_in_spawned_window,
     launch_in_new_terminal,
 )
-from wordshell.providers.kaikki_provider import KaikkiProvider
-from wordshell.providers.oewn_provider import OEWNProvider
-from wordshell.providers.tatoeba_provider import TatoebaProvider
-from wordshell.repl import DictionaryREPL
-from wordshell.storage.user_db import UserDatabase
-from wordshell.ui.credits_view import render_credits, render_datasets
-from wordshell.ui.history_view import (
-    render_detailed_history,
-    render_favorites,
-    render_simple_history,
-)
-from wordshell.ui.word_view import render_word_entry
+
+if TYPE_CHECKING:
+    from rich.console import Console
+
+    from wordshell.core.orchestrator import LookupOrchestrator, SearchMode
+    from wordshell.providers.oewn_provider import OEWNProvider
+    from wordshell.storage.user_db import UserDatabase
 
 RESERVED_SUBCOMMANDS = frozenset(
     {
@@ -84,9 +73,32 @@ def build_parser() -> argparse.ArgumentParser:
     p_lookup = subparsers.add_parser(
         "lookup",
         aliases=["search"],
-        help="Look up a word offline.",
+        help="Look up a word (auto hybrid by default; supports --online and --offline).",
     )
     p_lookup.add_argument("word", nargs="+", help="Word or phrase to look up.")
+    mode_group = p_lookup.add_mutually_exclusive_group()
+    mode_group.add_argument(
+        "--auto",
+        action="store_const",
+        const="auto",
+        dest="mode",
+        help="Offline-first with online enrichment and caching (default).",
+    )
+    mode_group.add_argument(
+        "--online",
+        action="store_const",
+        const="online",
+        dest="mode",
+        help="Prioritize online dictionary providers with local fallback.",
+    )
+    mode_group.add_argument(
+        "--offline",
+        action="store_const",
+        const="offline",
+        dest="mode",
+        help="Use only local databases and cached results (never make network requests).",
+    )
+    p_lookup.set_defaults(mode="auto")
     p_lookup.add_argument(
         "--pos",
         choices=["noun", "verb", "adjective", "adverb", "n", "v", "a", "r"],
@@ -98,6 +110,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         dest="show_all",
         help="Display all senses per part of speech without truncation.",
+    )
+    p_lookup.add_argument(
+        "--kid-mode",
+        action="store_true",
+        help="Filter out adult, vulgar, derogatory, violent, and age-inappropriate content.",
     )
     p_lookup.add_argument(
         "--no-history",
@@ -233,9 +250,24 @@ def _normalize_argv(argv: list[str]) -> list[str]:
     return argv
 
 
-def _build_runtime(paths: AppPaths) -> tuple[UserDatabase, LookupOrchestrator, OEWNProvider]:
+def _open_user_db(paths: AppPaths) -> UserDatabase:
+    from wordshell.storage.user_db import UserDatabase
+
     paths.ensure_directories()
-    user_db = UserDatabase(paths.user_db_path)
+    return UserDatabase(paths.user_db_path)
+
+
+def _build_runtime(
+    paths: AppPaths,
+    *,
+    include_online: bool = True,
+) -> tuple[UserDatabase, LookupOrchestrator, OEWNProvider]:
+    from wordshell.core.orchestrator import LookupOrchestrator
+    from wordshell.providers.kaikki_provider import KaikkiProvider
+    from wordshell.providers.oewn_provider import OEWNProvider
+    from wordshell.providers.tatoeba_provider import TatoebaProvider
+
+    user_db = _open_user_db(paths)
     oewn_meta = user_db.get_dataset_meta("oewn")
     kaikki_meta = user_db.get_dataset_meta("kaikki")
     tatoeba_meta = user_db.get_dataset_meta("tatoeba")
@@ -252,9 +284,33 @@ def _build_runtime(paths: AppPaths) -> tuple[UserDatabase, LookupOrchestrator, O
         paths.tatoeba_db_path,
         version_hint=tatoeba_meta.version if tatoeba_meta else "",
     )
+
+    online_dict_providers = []
+    online_ex_providers = []
+    online_cache = None
+    if include_online or paths.online_cache_db_path.exists():
+        from wordshell.providers.online.free_dictionary import FreeDictionaryOnlineProvider
+        from wordshell.providers.online.simple_wiktionary import SimpleWiktionaryOnlineProvider
+        from wordshell.providers.online.tatoeba_api import TatoebaOnlineProvider
+        from wordshell.providers.online.wiktionary_api import WiktionaryOnlineProvider
+        from wordshell.storage.online_cache import OnlineCacheDatabase
+
+        online_cache = OnlineCacheDatabase(paths.online_cache_db_path)
+        online_dict_providers = [
+            FreeDictionaryOnlineProvider(),
+            WiktionaryOnlineProvider(),
+            SimpleWiktionaryOnlineProvider(),
+        ]
+        online_ex_providers = [
+            TatoebaOnlineProvider(),
+        ]
+
     orchestrator = LookupOrchestrator(
         dictionary_providers=[oewn, kaikki],
         example_providers=[tatoeba],
+        online_dictionary_providers=online_dict_providers,
+        online_example_providers=online_ex_providers,
+        online_cache=online_cache,
         user_db=user_db,
     )
     return user_db, orchestrator, oewn
@@ -266,13 +322,16 @@ def run_cli(
     console: Console | None = None,
     input_fn=None,
 ) -> int:
-    console = console or Console()
     raw_args = list(sys.argv[1:] if argv is None else argv)
     parser = build_parser()
 
     args = parser.parse_args(_normalize_argv(raw_args)) if raw_args else parser.parse_args([])
     paths = resolve_app_paths(data_dir=args.data_dir)
-    user_db, orchestrator, oewn = _build_runtime(paths)
+
+    if console is None:
+        from rich.console import Console as RichConsole
+
+        console = RichConsole()
 
     if args.command is None or args.command == "repl":
         should_spawn_window = (
@@ -288,6 +347,9 @@ def run_cli(
             if launch_in_new_terminal(target_cmd, title="WordShell"):
                 return 0
 
+        from wordshell.repl import DictionaryREPL
+
+        user_db, orchestrator, oewn = _build_runtime(paths, include_online=True)
         repl = DictionaryREPL(
             user_db=user_db,
             orchestrator=orchestrator,
@@ -297,6 +359,12 @@ def run_cli(
         return repl.run(input_fn=input_fn)
 
     if args.command == "setup":
+        from wordshell.ingestion.dataset_manager import DatasetError
+        from wordshell.ingestion.kaikki_setup import setup_kaikki
+        from wordshell.ingestion.oewn_setup import setup_oewn
+        from wordshell.ingestion.tatoeba_setup import setup_tatoeba
+
+        user_db = _open_user_db(paths)
         targets: list[str]
         if args.dataset == "all" or args.full:
             targets = ["oewn", "kaikki", "tatoeba"]
@@ -359,25 +427,51 @@ def run_cli(
         return 0
 
     if args.command in ("lookup", "search"):
-        if not any(p.is_available() for p in orchestrator.dictionary_providers):
-            console.print(
-                "[bold yellow]No offline dictionary dataset is installed yet.[/bold yellow]\n"
-                "Run [bold cyan]dictionary setup --lite[/bold cyan] (OEWN) or "
-                "[bold cyan]dictionary setup --full[/bold cyan] (OEWN + Kaikki + Tatoeba)."
+        from wordshell.ui.word_view import render_word_entry
+
+        search_mode: SearchMode = args.mode
+        _, orchestrator, _ = _build_runtime(paths, include_online=(search_mode != "offline"))
+        if search_mode == "offline" and not any(
+            p.is_available() for p in orchestrator.dictionary_providers
+        ):
+            # In offline mode, allow cached online entries if present; otherwise inform user.
+            query_preview = " ".join(args.word)
+            entry = orchestrator.lookup(
+                query_preview,
+                pos=args.pos,
+                mode="offline",
+                record_history=not args.no_history,
+                use_cache=not args.no_cache,
+                detailed=args.show_all,
+                kid_mode=args.kid_mode,
             )
-            return 2
+            if not entry.found:
+                console.print(
+                    "[bold yellow]No offline dictionary dataset is installed yet.[/bold yellow]\n"
+                    "Run [bold cyan]wordshell setup --lite[/bold cyan] (OEWN) or "
+                    "[bold cyan]wordshell setup --full[/bold cyan] (OEWN + Kaikki + Tatoeba)."
+                )
+                return 2
+            render_word_entry(entry, console, show_all_senses=args.show_all)
+            return 0
 
         query = " ".join(args.word)
         entry = orchestrator.lookup(
             query,
             pos=args.pos,
+            mode=search_mode,
             record_history=not args.no_history,
             use_cache=not args.no_cache,
+            detailed=args.show_all,
+            kid_mode=args.kid_mode,
         )
         render_word_entry(entry, console, show_all_senses=args.show_all)
         return 0 if entry.found else 1
 
     if args.command == "history":
+        from wordshell.ui.history_view import render_simple_history
+
+        user_db = _open_user_db(paths)
         if args.clear:
             deleted = user_db.clear_history()
             console.print(f"[green]Cleared {deleted} history entries.[/green]")
@@ -387,11 +481,17 @@ def run_cli(
         return 0
 
     if args.command == "history-details":
+        from wordshell.ui.history_view import render_detailed_history
+
+        user_db = _open_user_db(paths)
         records = user_db.get_history(limit=args.limit)
         render_detailed_history(records, console)
         return 0
 
     if args.command == "fav":
+        from wordshell.ui.history_view import render_favorites
+
+        user_db = _open_user_db(paths)
         if args.fav_action == "list":
             render_favorites(user_db.list_favorites(), console)
             return 0
@@ -401,11 +501,13 @@ def run_cli(
             hist = user_db.get_history_entry(word_str)
             if hist:
                 simple_meaning = hist.simple_meaning
-            elif oewn.is_available():
-                entry = orchestrator.lookup(word_str, record_history=False)
-                if entry.found and entry.simple_explanation:
-                    simple_meaning = entry.simple_explanation.text
-                    word_str = entry.headword
+            else:
+                _, orchestrator, oewn = _build_runtime(paths, include_online=False)
+                if oewn.is_available():
+                    entry = orchestrator.lookup(word_str, mode="offline", record_history=False)
+                    if entry.found and entry.simple_explanation:
+                        simple_meaning = entry.simple_explanation.text
+                        word_str = entry.headword
             fav = user_db.add_favorite(word_str, simple_meaning=simple_meaning, note=args.note)
             console.print(f"[yellow]★ Saved '{fav.word}' to favorites.[/yellow]")
             return 0
@@ -418,14 +520,23 @@ def run_cli(
             return 1
 
     if args.command == "favorites":
+        from wordshell.ui.history_view import render_favorites
+
+        user_db = _open_user_db(paths)
         render_favorites(user_db.list_favorites(), console)
         return 0
 
     if args.command == "datasets":
+        from wordshell.ui.credits_view import render_datasets
+
+        user_db = _open_user_db(paths)
         render_datasets(user_db.list_datasets(), console)
         return 0
 
     if args.command == "credits":
+        from wordshell.ui.credits_view import render_credits
+
+        user_db = _open_user_db(paths)
         render_credits(user_db.list_datasets(), console)
         return 0
 

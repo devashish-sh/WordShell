@@ -66,15 +66,15 @@ def test_bank_separates_geographical_financial_and_verb_without_cross_contaminat
     assert verb_sense.contextual_example is not None
     assert "pilot" in verb_sense.contextual_example.text.lower()
 
-    # Render and verify each sense stays isolated inside the single outer panel.
+    # Render and verify minimal dashed layout stays isolated across senses.
     console = Console(record=True, width=100)
     render_word_entry(entry, console)
     out = console.export_text()
-    assert "Bank" in out
-    assert "One syllable" in out  # bank has 1-syllable IPA /bæŋk/
-    assert "Original:" in out
-    assert "Example:" in out
-    assert "Related words" in out
+    assert "BANK" in out
+    assert "bangk" in out
+    assert "MEANING" in out
+    assert "EXAMPLE" in out
+    assert "OTHER CONTEXTS" in out
 
 
 def test_sense_without_matching_examples_explicitly_reports_unavailable(
@@ -155,13 +155,13 @@ def test_sense_without_matching_examples_explicitly_reports_unavailable(
     assert noun.contextual_example is None
     assert noun.more_examples == []
 
-    # Rendered UI explicitly states example unavailability for the noun sense.
+    # Rendered UI omits unavailable example placeholders and includes pronunciation.
     console = Console(record=True, width=100)
     render_word_entry(entry, console)
     rendered = console.export_text()
-    assert "No contextual example available for this meaning." in rendered
+    assert "No contextual example" not in rendered
     assert "eh-FEH-muh-ruhl" in rendered
-    assert "4 syllables" in rendered
+    assert "OTHER CONTEXTS" in rendered
 
 
 @pytest.mark.skipif(_installed_wn_dir() is None, reason="OEWN dataset not yet installed locally")
@@ -211,6 +211,6 @@ def test_live_oewn_bank_and_run_multi_pos_isolation(tmp_path: Path) -> None:
     console = Console(record=True, width=100)
     render_word_entry(run_entry, console)
     out = console.export_text()
-    assert "Run" in out
-    assert "One syllable" in out
+    assert "RUN" in out
+    assert "ruhn" in out
     assert isinstance(run_entry, WordEntry)

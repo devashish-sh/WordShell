@@ -1,104 +1,101 @@
-"""Rich terminal rendering for WordShell — single-panel document layout.
+"""Minimal dashed terminal renderer for WordShell dictionary entries.
 
 Design rules:
-- Exactly ONE outer Rich Panel surrounds the entire word entry.
-- Zero nested panels and zero individually boxed sections.
-- Clear editorial typography hierarchy using Text, Group, padding, and one
-  borderless-frame Rich Table (`box.SIMPLE_HEAD`) for sense-specific related words.
-- Ordinary bullet points (`- `) for additional examples.
-- Strict per-sense isolation: meanings, examples, and related words are never
-  cross-contaminated across unrelated senses.
+- Uses horizontal dashed separators (`---...`) exclusively; no boxes, no
+  rounded borders, no box-drawing characters, and no nested Rich Panels.
+- Main word heading is centered, uppercase, bold blue.
+- Restrained neutral colour palette throughout.
+- Strict conditional sections: missing pronunciation, examples, synonyms, or
+  other contexts are completely omitted (never empty headings or placeholders).
+- Synonyms section strictly renders genuine synonyms only (never hypernyms,
+  hyponyms, derivations, or general related terms).
 """
 
 from __future__ import annotations
 
-import re
-
-from rich import box
 from rich.console import Console, Group, RenderableType
-from rich.panel import Panel
-from rich.rule import Rule
-from rich.table import Table
 from rich.text import Text
 
-from wordshell.core.pronunciation import format_ipa_pronunciation
-from wordshell.core.simplifier import generate_meaning_label, simplify_sense_definition
+from wordshell.core.pronunciation import format_ipa_pronunciation, normalize_ipa_display
+from wordshell.core.simplifier import (
+    generate_meaning_label,
+    is_genuinely_simplified,
+    simplify_sense_definition,
+)
 from wordshell.models import Example, Pronunciation, Sense, WordEntry
-from wordshell.ui.theme import pos_style
+from wordshell.ui.theme import (
+    STYLE_CONTEXT_TITLE,
+    STYLE_DEFINITION,
+    STYLE_EXAMPLE,
+    STYLE_ORIGINAL_DEFINITION,
+    STYLE_SECTION_HEADING,
+    STYLE_SEPARATOR,
+    STYLE_SOURCE,
+    STYLE_SUBHEADING,
+    STYLE_WORD_HEADING,
+)
 
-# Human-friendly domain labels for WordNet lexicographer files (lexfile).
-_LEXFILE_LABELS: dict[str, str] = {
-    "noun.act": "Action / Activity",
-    "noun.animal": "Animal / Biology",
-    "noun.artifact": "Artifact / Object",
-    "noun.attribute": "Attribute / Quality",
-    "noun.body": "Anatomy / Body",
-    "noun.cognition": "Thought / Concept",
+DEFAULT_LINE_WIDTH = 70
+MIN_LINE_WIDTH = 24
+
+_LEXFILE_CONTEXTS: dict[str, str] = {
+    "noun.act": "Activity",
+    "noun.animal": "Biology",
+    "noun.artifact": "Object",
+    "noun.attribute": "Attribute",
+    "noun.body": "Anatomy",
+    "noun.cognition": "Concept",
     "noun.communication": "Communication",
     "noun.event": "Event",
-    "noun.feeling": "Emotion / Feeling",
-    "noun.food": "Food & Drink",
-    "noun.group": "Organization / Group",
-    "noun.location": "Location / Geography",
+    "noun.feeling": "Emotion",
+    "noun.food": "Food & drink",
+    "noun.group": "Organization",
+    "noun.location": "Geography",
     "noun.motive": "Motivation",
-    "noun.object": "Natural / Physical Feature",
-    "noun.person": "Person / Role",
-    "noun.phenomenon": "Natural Phenomenon",
-    "noun.plant": "Plant / Botany",
-    "noun.possession": "Possession / Finance",
+    "noun.object": "Natural feature",
+    "noun.person": "Person",
+    "noun.phenomenon": "Phenomenon",
+    "noun.plant": "Botany",
+    "noun.possession": "Finance",
     "noun.process": "Process",
-    "noun.quantity": "Quantity / Measure",
-    "noun.relation": "Relationship",
-    "noun.shape": "Shape / Form",
-    "noun.state": "State / Condition",
-    "noun.substance": "Substance / Material",
+    "noun.quantity": "Quantity",
+    "noun.relation": "Relation",
+    "noun.shape": "Shape",
+    "noun.state": "State",
+    "noun.substance": "Substance",
     "noun.time": "Time",
-    "verb.body": "Bodily Action",
-    "verb.change": "Change / Transformation",
-    "verb.cognition": "Mental Action",
+    "verb.body": "Physical action",
+    "verb.change": "Change",
+    "verb.cognition": "Mental action",
     "verb.communication": "Communication",
     "verb.competition": "Competition",
     "verb.consumption": "Consumption",
-    "verb.contact": "Physical Contact",
+    "verb.contact": "Physical contact",
     "verb.creation": "Creation",
     "verb.emotion": "Emotion",
-    "verb.motion": "Motion / Movement",
+    "verb.motion": "Motion",
     "verb.perception": "Perception",
-    "verb.possession": "Finance / Possession",
-    "verb.social": "Social Activity",
-    "verb.stative": "State / Relation",
+    "verb.possession": "Financial activity",
+    "verb.social": "Social activity",
+    "verb.stative": "State",
     "verb.weather": "Weather",
-    "adj.all": "Descriptive",
-    "adj.pert": "Relational",
-    "adv.all": "Adverbial",
 }
 
 
-def _highlight_term(sentence: str, word: str, lemma: str) -> Text:
-    """Highlight whole-word occurrences of the looked-up term inside an example."""
-    terms = sorted({t for t in (word.strip(), lemma.strip()) if t}, key=len, reverse=True)
-    text = Text(sentence)
-    if not terms:
-        return text
+def _compute_line_width(console_width: int) -> int:
+    if console_width <= 0:
+        return DEFAULT_LINE_WIDTH
+    return max(MIN_LINE_WIDTH, min(console_width, DEFAULT_LINE_WIDTH))
 
-    stems: set[str] = set()
-    for term in terms:
-        stems.add(re.escape(term))
-        if len(term) >= 4 and term.lower().endswith("e"):
-            stems.add(re.escape(term[:-1]))
-    pattern = re.compile(
-        rf"\b(?:{'|'.join(sorted(stems, key=len, reverse=True))})(?:s|es|ed|d|ing|er|est|ly)?\b",
-        re.IGNORECASE,
-    )
-    for match in pattern.finditer(sentence):
-        text.stylize("bold bright_yellow", match.start(), match.end())
-    return text
+
+def _dash_line(width: int) -> Text:
+    return Text("-" * width, style=STYLE_SEPARATOR)
 
 
 def _format_example_credit(example: Example) -> str:
     if example.author:
-        return f"{example.source} (@{example.author}, {example.license_name})"
-    return f"{example.source} ({example.license_name})"
+        return f"— {example.source} (@{example.author}, {example.license_name})"
+    return f"— {example.source} ({example.license_name})"
 
 
 def _normalize_pronunciation(pron: Pronunciation) -> Pronunciation:
@@ -116,254 +113,261 @@ def _normalize_pronunciation(pron: Pronunciation) -> Pronunciation:
     )
 
 
-def _format_domain(lexfile: str | None) -> str:
-    if not lexfile:
+def _select_primary_sense(entry: WordEntry) -> Sense:
+    if entry.simple_explanation and entry.simple_explanation.sense_id:
+        for sense in entry.senses:
+            if sense.sense_id == entry.simple_explanation.sense_id:
+                return sense
+    return entry.senses[0]
+
+
+def _context_heading(sense: Sense) -> str:
+    """Build a clear, concise context title for an additional sense."""
+    label = (sense.meaning_label or generate_meaning_label(sense)).strip()
+    if label:
+        return f"{label} ({sense.pos})"
+    if sense.lexfile and sense.lexfile in _LEXFILE_CONTEXTS:
+        return f"{_LEXFILE_CONTEXTS[sense.lexfile]} ({sense.pos})"
+    return sense.pos.title()
+
+
+def _format_pronunciation_line(pronunciations: list[Pronunciation]) -> str:
+    normalized = [_normalize_pronunciation(p) for p in pronunciations if p.ipa.strip()]
+    if not normalized:
         return ""
-    if lexfile in _LEXFILE_LABELS:
-        return _LEXFILE_LABELS[lexfile]
-    return lexfile.split(".")[-1].replace("_", " ").title()
 
+    # Prefer broad phonemic `/.../` transcriptions ahead of narrow phonetic `[...]` variants
+    # while keeping accent variety ordering stable.
+    ordered = sorted(
+        normalized,
+        key=lambda p: 0 if normalize_ipa_display(p.ipa).startswith("/") else 1,
+    )
 
-def _collect_sense_related_terms(sense: Sense, limit: int = 7) -> str:
-    """Build a concise, strictly sense-specific related-words summary."""
-    rel = sense.relations
-    ordered_pool = rel.synonyms + rel.similar + rel.hyponyms + rel.hypernyms + rel.derivations
-    seen: set[str] = set()
-    chosen: list[str] = []
-    for term in ordered_pool:
-        key = term.strip().lower()
-        if not key or key in seen:
+    ipa_parts: list[str] = []
+    seen_ipa: set[str] = set()
+    for p in ordered[:3]:
+        ipa_val = normalize_ipa_display(p.ipa)
+        if not ipa_val:
             continue
-        seen.add(key)
-        chosen.append(term.strip())
-        if len(chosen) >= limit:
-            break
+        key = f"{p.variety or ''}:{ipa_val}"
+        if key in seen_ipa:
+            continue
+        seen_ipa.add(key)
+        ipa_parts.append(f"{p.variety} {ipa_val}" if p.variety else ipa_val)
 
-    parts: list[str] = []
-    if chosen:
-        parts.append(", ".join(chosen))
-    if rel.antonyms:
-        ant_list = ", ".join(rel.antonyms[:3])
-        parts.append(f"opp: {ant_list}")
-    return " · ".join(parts)
+    primary = ordered[0]
+    pieces = [" · ".join(ipa_parts)]
+    if primary.respelling:
+        pieces.append(primary.respelling)
+    return "  ·  ".join(p for p in pieces if p)
 
 
-def build_word_panel(
+def build_word_renderable(
     entry: WordEntry,
     *,
+    width: int = DEFAULT_LINE_WIDTH,
     show_all_senses: bool = False,
-    max_senses_per_pos: int = 3,
-) -> Panel:
-    """Build the single outer Rich Panel representing a complete dictionary entry."""
-    if not entry.found:
-        body = Text(f"No offline entry found for '{entry.query}'.", style="yellow")
-        if entry.suggestions:
-            body.append("\n\nDid you mean: ", style="bold white")
-            body.append(", ".join(entry.suggestions), style="cyan")
-        return Panel(
-            body,
-            title="[bold]WordShell[/bold]",
-            border_style="yellow",
-            padding=(1, 2),
-        )
-
+    max_other_contexts: int = 5,
+) -> Group:
+    """Build the minimal dashed Rich `Group` for a dictionary `WordEntry`."""
+    line_width = _compute_line_width(width)
     blocks: list[RenderableType] = []
 
     # ------------------------------------------------------------------
-    # 1. Word Header (Typography, POS, IPA, Respelling, Syllables)
+    # Word Heading (centered, bold blue, bordered by dashed lines)
     # ------------------------------------------------------------------
-    title_block = Text()
-    display_word = entry.headword[0].upper() + entry.headword[1:] if entry.headword else ""
-    title_block.append(display_word, style="bold bright_white")
-    if entry.lemma and entry.lemma.lower() != entry.headword.lower():
-        title_block.append(f"  (lemma: {entry.lemma})", style="dim cyan")
-    if entry.is_favorite:
-        title_block.append("   ★ Favorite", style="bold yellow")
+    blocks.append(_dash_line(line_width))
+    heading_str = (entry.headword or entry.query).strip().upper()
+    centered_heading = heading_str.center(line_width)
+    blocks.append(Text(centered_heading, style=STYLE_WORD_HEADING))
+    blocks.append(_dash_line(line_width))
 
-    pos_list = list(entry.senses_by_pos().keys())
-    if pos_list:
-        title_block.append("\n")
-        for idx, pos in enumerate(pos_list):
-            if idx > 0:
-                title_block.append(" · ", style="dim")
-            title_block.append(pos.upper(), style=f"bold {pos_style(pos)}")
+    if not entry.found:
+        blocks.append(Text(""))
+        blocks.append(Text(f"No definition found for '{entry.query}'.", style=STYLE_DEFINITION))
+        if entry.suggestions:
+            sugg_line = Text()
+            sugg_line.append("\nDid you mean: ", style=STYLE_SUBHEADING)
+            sugg_line.append(", ".join(entry.suggestions), style=STYLE_DEFINITION)
+            blocks.append(sugg_line)
+        blocks.append(Text(""))
+        blocks.append(_dash_line(line_width))
+        return Group(*blocks)
 
-    if entry.pronunciations:
-        prons = [_normalize_pronunciation(p) for p in entry.pronunciations[:4]]
-        ipa_parts: list[str] = []
-        for p in prons:
-            ipa_val = p.ipa if (p.ipa.startswith("/") and p.ipa.endswith("/")) else f"/{p.ipa}/"
-            ipa_parts.append(f"{p.variety} {ipa_val}" if p.variety else ipa_val)
-        title_block.append("\n\n")
-        title_block.append("  ·  ".join(ipa_parts), style="bold bright_cyan")
-
-        primary = prons[0]
-        pron_meta: list[str] = []
-        if primary.respelling:
-            pron_meta.append(primary.respelling)
-        if primary.syllable_count == 1:
-            pron_meta.append("One syllable")
-        elif primary.syllable_count > 1:
-            division = " · ".join(primary.syllables)
-            pron_meta.append(f"{primary.syllable_count} syllables ({division})")
-
-        if pron_meta:
-            title_block.append("\nPronunciation: ", style="bold dim")
-            title_block.append(" · ".join(pron_meta), style="bright_green")
-    else:
-        title_block.append("\n\nPronunciation: ", style="bold dim")
-        title_block.append("IPA not available in current offline dataset", style="dim italic")
-
-    if entry.is_favorite and entry.favorite_note:
-        title_block.append("\nNote: ", style="bold yellow")
-        title_block.append(entry.favorite_note, style="italic yellow")
-
-    blocks.append(title_block)
+    primary_sense = _select_primary_sense(entry)
 
     # ------------------------------------------------------------------
-    # 2. Separately Grouped Representations of the Same Word
+    # PART OF SPEECH (prominent primary POS right below the heading)
     # ------------------------------------------------------------------
-    grouped = entry.senses_by_pos()
-    visible_senses: list[Sense] = []
-    hidden_count = 0
-    for _pos, pos_senses in grouped.items():
-        if show_all_senses:
-            visible_senses.extend(pos_senses)
-        else:
-            visible_senses.extend(pos_senses[:max_senses_per_pos])
-            hidden_count += max(0, len(pos_senses) - max_senses_per_pos)
+    display_word = (entry.headword or entry.query).strip()
+    if primary_sense.pos:
+        blocks.append(Text(""))
+        pos_line = Text()
+        pos_line.append(display_word, style=STYLE_CONTEXT_TITLE)
+        pos_line.append(" — ", style=STYLE_SEPARATOR)
+        pos_line.append(primary_sense.pos.title(), style=STYLE_CONTEXT_TITLE)
+        blocks.append(pos_line)
+
+    # ------------------------------------------------------------------
+    # PRONUNCIATION (strictly conditional: omitted completely if absent)
+    # ------------------------------------------------------------------
+    pron_line = _format_pronunciation_line(entry.pronunciations)
+    if pron_line:
+        blocks.append(Text(""))
+        blocks.append(Text("PRONUNCIATION", style=STYLE_SECTION_HEADING))
+        blocks.append(Text(pron_line, style=STYLE_DEFINITION))
+
+    # ------------------------------------------------------------------
+    # GRAMMAR (strictly conditional: inflection note & common forms)
+    # ------------------------------------------------------------------
+    if entry.grammar and entry.grammar.has_content:
+        blocks.append(Text(""))
+        blocks.append(Text("GRAMMAR", style=STYLE_SECTION_HEADING))
+        if entry.grammar.inflection_note:
+            blocks.append(Text(entry.grammar.inflection_note, style=STYLE_DEFINITION))
+        if entry.grammar.word_forms:
+            forms_line = Text()
+            forms_line.append("Forms: ", style=STYLE_SUBHEADING)
+            forms_line.append(" · ".join(entry.grammar.word_forms), style=STYLE_DEFINITION)
+            blocks.append(forms_line)
+
+    # ------------------------------------------------------------------
+    # MEANING (Honest simple meaning when genuinely simplified + verbatim original)
+    # ------------------------------------------------------------------
+    has_simple_obj = (
+        entry.simple_explanation is not None
+        and entry.simple_explanation.sense_id == primary_sense.sense_id
+    )
+    simple_text = (
+        entry.simple_explanation.text
+        if has_simple_obj and entry.simple_explanation is not None
+        else (primary_sense.simple_explanation or simplify_sense_definition(primary_sense))
+    )
+    if simple_text and simple_text[-1] not in ".!?…":
+        simple_text = f"{simple_text}."
+
+    show_simple_block = (
+        (
+            entry.simple_explanation.is_simplified
+            and (
+                entry.simple_explanation.is_ai_generated
+                or entry.simple_explanation.provider == "simple_wiktionary"
+                or is_genuinely_simplified(
+                    simple_text,
+                    primary_sense.original_definition,
+                    pos=primary_sense.pos,
+                )
+            )
+        )
+        if has_simple_obj and entry.simple_explanation is not None
+        else is_genuinely_simplified(
+            simple_text,
+            primary_sense.original_definition,
+            pos=primary_sense.pos,
+        )
+    )
 
     blocks.append(Text(""))
-    blocks.append(Rule(style="dim"))
-
-    section_heading = Text()
-    if len(entry.senses) > 1:
-        section_heading.append("Other representations of the same word", style="bold bright_white")
-        if hidden_count > 0:
-            section_heading.append(
-                f"  (showing {len(visible_senses)} of {len(entry.senses)} distinct meanings)",
-                style="dim",
-            )
+    blocks.append(Text("MEANING", style=STYLE_SECTION_HEADING))
+    blocks.append(Text(""))
+    if show_simple_block:
+        blocks.append(Text("Simple meaning", style=STYLE_SUBHEADING))
+        blocks.append(Text(simple_text, style=STYLE_DEFINITION))
+        blocks.append(Text(""))
+        blocks.append(Text("Original definition", style=STYLE_SUBHEADING))
     else:
-        section_heading.append("Meaning", style="bold bright_white")
-    blocks.append(section_heading)
-
-    for idx, sense in enumerate(visible_senses, start=1):
-        color = pos_style(sense.pos)
-        label = sense.meaning_label or generate_meaning_label(sense)
-        simple = sense.simple_explanation or simplify_sense_definition(sense)
-        domain = _format_domain(sense.lexfile)
-
-        sense_text = Text()
-        sense_text.append("\n")
-        sense_text.append(f"{idx:02d}. {display_word} — {label}", style="bold bright_white")
-        sense_text.append(f"  ({sense.sense_id})", style="dim")
-
-        sense_text.append("\n")
-        sense_text.append(sense.pos.title(), style=f"bold {color}")
-        if domain:
-            sense_text.append(f" · {domain}", style="dim")
-
-        # Beginner-friendly simple explanation
-        sense_text.append("\n")
-        sense_text.append(simple, style="white")
-
-        # Original dictionary definition preserved verbatim
-        sense_text.append("\nOriginal: ", style="dim bold")
-        sense_text.append(sense.original_definition, style="dim")
-        sense_text.append(f"  [{sense.source}]", style="dim")
-
-        # Sense-specific contextual example (never borrowed from unrelated senses)
-        sense_text.append("\nExample: ", style="bold yellow")
-        if sense.contextual_example is not None:
-            sense_text.append_text(
-                _highlight_term(sense.contextual_example.text, entry.headword, entry.lemma)
-            )
-            sense_text.append(
-                f"  — {_format_example_credit(sense.contextual_example)}",
-                style="dim",
-            )
-        else:
-            sense_text.append(
-                "No contextual example available for this meaning.",
-                style="dim italic",
-            )
-
-        blocks.append(sense_text)
-
-    if hidden_count > 0:
-        blocks.append(
-            Text(
-                f"\n… {hidden_count} additional distinct meaning(s) available. "
-                "Use --all or --pos <part_of_speech> to view more.",
-                style="dim italic",
-            )
-        )
+        blocks.append(Text("Definition", style=STYLE_SUBHEADING))
+    orig_text = Text(primary_sense.original_definition, style=STYLE_ORIGINAL_DEFINITION)
+    if primary_sense.source:
+        orig_text.append(f"  [{primary_sense.source}]", style=STYLE_SOURCE)
+    blocks.append(orig_text)
 
     # ------------------------------------------------------------------
-    # 3. Related Words (Clean Borderless-Frame Table — Strictly Per-Sense)
+    # EXAMPLE (strictly conditional: omitted completely if unavailable)
     # ------------------------------------------------------------------
-    related_rows: list[tuple[str, str]] = []
-    for idx, sense in enumerate(visible_senses, start=1):
-        terms_str = _collect_sense_related_terms(sense)
-        if not terms_str:
+    primary_example = primary_sense.contextual_example
+    if primary_example is not None:
+        blocks.append(Text(""))
+        blocks.append(Text("EXAMPLE", style=STYLE_SECTION_HEADING))
+        blocks.append(Text(""))
+        blocks.append(Text(f'"{primary_example.text}"', style=STYLE_EXAMPLE))
+        blocks.append(Text(_format_example_credit(primary_example), style=STYLE_SOURCE))
+
+    # ------------------------------------------------------------------
+    # SYNONYMS (strictly genuine synonyms only; omitted if none)
+    # ------------------------------------------------------------------
+    genuine_synonyms = [s.strip() for s in primary_sense.relations.synonyms if s.strip()]
+    if genuine_synonyms:
+        blocks.append(Text(""))
+        blocks.append(Text("SYNONYMS", style=STYLE_SECTION_HEADING))
+        blocks.append(Text(""))
+        blocks.append(Text(" · ".join(genuine_synonyms[:8]), style=STYLE_DEFINITION))
+
+    # ------------------------------------------------------------------
+    # OTHER CONTEXTS (additional distinct senses; omitted if none)
+    # ------------------------------------------------------------------
+    primary_def_norm = primary_sense.original_definition.strip().lower().rstrip(".")
+    other_senses: list[Sense] = []
+    seen_other_defs: set[str] = {primary_def_norm}
+    for sense in entry.senses:
+        if sense.sense_id == primary_sense.sense_id and sense.source == primary_sense.source:
             continue
-        label = sense.meaning_label or generate_meaning_label(sense)
-        meaning_col = f"{idx:02d}. {label} ({sense.pos})"
-        related_rows.append((meaning_col, terms_str))
+        norm_def = sense.original_definition.strip().lower().rstrip(".")
+        if not norm_def or norm_def in seen_other_defs:
+            continue
+        seen_other_defs.add(norm_def)
+        other_senses.append(sense)
 
-    if related_rows:
+    if other_senses:
+        visible_others = other_senses if show_all_senses else other_senses[:max_other_contexts]
+        hidden_others = max(0, len(other_senses) - len(visible_others))
+
         blocks.append(Text(""))
-        blocks.append(Rule(style="dim"))
-        blocks.append(Text("Related words", style="bold magenta"))
+        blocks.append(Text("OTHER CONTEXTS", style=STYLE_SECTION_HEADING))
 
-        rel_table = Table(
-            box=box.SIMPLE_HEAD,
-            expand=True,
-            pad_edge=False,
-            header_style="bold cyan",
-        )
-        rel_table.add_column("Meaning", style="bold white", ratio=2, min_width=18)
-        rel_table.add_column("Related words", style="white", ratio=3, min_width=20)
-        for meaning_col, terms_str in related_rows:
-            rel_table.add_row(meaning_col, terms_str)
-        blocks.append(rel_table)
+        for idx, sense in enumerate(visible_others, start=1):
+            blocks.append(Text(""))
+            blocks.append(Text(f"{idx:02d}. {_context_heading(sense)}", style=STYLE_CONTEXT_TITLE))
 
-    # ------------------------------------------------------------------
-    # 4. More Examples (Ordinary Bullet Points — Sense-Attributed)
-    # ------------------------------------------------------------------
-    more_bullets: list[tuple[int, Example]] = []
-    for idx, sense in enumerate(visible_senses, start=1):
-        for ex in sense.more_examples[:3]:
-            more_bullets.append((idx, ex))
+            ctx_simple = sense.simple_explanation or simplify_sense_definition(sense)
+            if ctx_simple and ctx_simple[-1] not in ".!?…":
+                ctx_simple = f"{ctx_simple}."
+            ctx_line = Text(ctx_simple, style=STYLE_DEFINITION)
+            if sense.source:
+                ctx_line.append(f"  [{sense.source}]", style=STYLE_SOURCE)
+            blocks.append(ctx_line)
 
-    if more_bullets:
-        blocks.append(Text(""))
-        blocks.append(Rule(style="dim"))
-        more_block = Text()
-        more_block.append("More examples\n", style="bold cyan")
-        for idx, ex in more_bullets:
-            more_block.append("- ", style="bold cyan")
-            more_block.append_text(_highlight_term(ex.text, entry.headword, entry.lemma))
-            more_block.append(f"  [{idx:02d} · {_format_example_credit(ex)}]\n", style="dim")
-        blocks.append(more_block)
+            if sense.contextual_example is not None:
+                ex_line = Text(f'"{sense.contextual_example.text}"', style=STYLE_EXAMPLE)
+                ex_line.append(
+                    f"  {_format_example_credit(sense.contextual_example)}",
+                    style=STYLE_SOURCE,
+                )
+                blocks.append(ex_line)
+
+        if hidden_others > 0:
+            blocks.append(Text(""))
+            blocks.append(
+                Text(
+                    f"... {hidden_others} additional context(s) available (use --all).",
+                    style=STYLE_SOURCE,
+                )
+            )
 
     # ------------------------------------------------------------------
-    # 5. Source & License Attribution Footer (inside the single outer panel)
+    # Closing dashed separator + subtle source attribution footer
     # ------------------------------------------------------------------
+    blocks.append(Text(""))
+    blocks.append(_dash_line(line_width))
+
     if entry.attributions:
         credits_str = " · ".join(
             f"{a.source_name}{f' {a.version}' if a.version else ''} ({a.license_name})"
             for a in entry.attributions
         )
-        blocks.append(Text(f"\nSources: {credits_str}", style="dim"))
+        blocks.append(Text(f"Sources: {credits_str}", style=STYLE_SOURCE))
 
-    return Panel(
-        Group(*blocks),
-        title="[bold cyan]WordShell[/bold cyan]",
-        border_style="cyan",
-        padding=(1, 2),
-    )
+    return Group(*blocks)
 
 
 def render_word_entry(
@@ -373,11 +377,12 @@ def render_word_entry(
     show_all_senses: bool = False,
     max_senses_per_pos: int = 3,
 ) -> None:
-    """Render a complete `WordEntry` inside exactly one outer Rich Panel."""
-    console.print(
-        build_word_panel(
-            entry,
-            show_all_senses=show_all_senses,
-            max_senses_per_pos=max_senses_per_pos,
-        )
+    """Render a complete `WordEntry` using the minimal dashed terminal layout."""
+    max_other = max(3, max_senses_per_pos * 2 - 1)
+    renderable = build_word_renderable(
+        entry,
+        width=console.width,
+        show_all_senses=show_all_senses,
+        max_other_contexts=max_other,
     )
+    console.print(renderable)

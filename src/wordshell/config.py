@@ -20,6 +20,11 @@ KAIKKI_EN_URLS: tuple[str, ...] = (
 TATOEBA_EN_URLS: tuple[str, ...] = (
     "https://downloads.tatoeba.org/exports/per_language/eng/eng_sentences_detailed.tsv.bz2",
 )
+ONLINE_REQUEST_TIMEOUT_SECONDS = 2.5
+ONLINE_DEADLINE_SECONDS = 2.5
+ONLINE_CACHE_TTL_SECONDS = 7 * 24 * 3600  # 7 days
+SNAPSHOT_CACHE_TTL_SECONDS = 24 * 3600  # 24 hours for composed auto/online snapshots
+USER_AGENT = "WordShell/1.0.0 (+https://github.com/devashish-sh/WordShell)"
 
 
 @dataclass(frozen=True)
@@ -73,6 +78,14 @@ class AppPaths:
     def user_db_path(self) -> Path:
         return self.data_dir / "user_data.db"
 
+    @property
+    def cache_dir(self) -> Path:
+        return self.data_dir / "cache"
+
+    @property
+    def online_cache_db_path(self) -> Path:
+        return self.cache_dir / "online_cache.db"
+
     def ensure_directories(self) -> None:
         for directory in (
             self.data_dir,
@@ -80,6 +93,7 @@ class AppPaths:
             self.datasets_dir,
             self.downloads_dir,
             self.staging_dir,
+            self.cache_dir,
             self.wn_dir,
             self.kaikki_dir,
             self.tatoeba_dir,

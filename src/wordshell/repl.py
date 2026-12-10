@@ -14,7 +14,7 @@ from rich.table import Table
 from rich.text import Text
 
 from wordshell import __version__
-from wordshell.core.orchestrator import LookupOrchestrator
+from wordshell.core.orchestrator import LookupOrchestrator, SearchMode
 from wordshell.launcher import is_in_spawned_window
 from wordshell.providers.oewn_provider import OEWNProvider
 from wordshell.storage.user_db import UserDatabase
@@ -29,7 +29,11 @@ from wordshell.ui.word_view import render_word_entry
 PROMPT_TEXT = "wordshell >> "
 
 REPL_COMMANDS: list[tuple[str, str, str]] = [
-    ("search <word>", "Look up a word (supports --pos <pos> and --all)", "search"),
+    (
+        "search <word>",
+        "Look up a word (--online, --offline, --kid-mode, --pos <pos>, --all)",
+        "search",
+    ),
     ("history", "Show previous words and simple meanings (2-column table)", "history"),
     ("history-details", "Show detailed history (POS, IPA, counts, timestamps)", "history-details"),
     ("favorites", "List saved favorite words", "favorites"),
@@ -150,20 +154,15 @@ class DictionaryREPL:
     def _handle_search(self, tokens: list[str]) -> None:
         if not tokens:
             self.console.print(
-                "[yellow]Usage:[/yellow] search <word> [--pos noun|verb|adjective|adverb] [--all]"
-            )
-            return
-
-        if not any(p.is_available() for p in self.orchestrator.dictionary_providers):
-            self.console.print(
-                "[bold yellow]No offline dictionary dataset is installed yet.[/bold yellow]\n"
-                "Exit the REPL and run [bold cyan]dictionary setup --lite[/bold cyan] or "
-                "[bold cyan]dictionary setup --full[/bold cyan]."
+                "[yellow]Usage:[/yellow] search <word> [--online|--offline|--auto] "
+                "[--kid-mode] [--pos noun|verb|adjective|adverb] [--all]"
             )
             return
 
         pos_filter: str | None = None
         show_all = False
+        kid_mode = False
+        mode: SearchMode = "auto"
         word_parts: list[str] = []
 
         idx = 0
@@ -171,6 +170,18 @@ class DictionaryREPL:
             tok = tokens[idx]
             if tok == "--all":
                 show_all = True
+                idx += 1
+            elif tok == "--kid-mode":
+                kid_mode = True
+                idx += 1
+            elif tok == "--online":
+                mode = "online"
+                idx += 1
+            elif tok == "--offline":
+                mode = "offline"
+                idx += 1
+            elif tok == "--auto":
+                mode = "auto"
                 idx += 1
             elif tok == "--pos":
                 if idx + 1 >= len(tokens):
@@ -212,7 +223,24 @@ class DictionaryREPL:
             return
 
         query = " ".join(word_parts)
-        entry = self.orchestrator.lookup(query, pos=pos_filter)
+        entry = self.orchestrator.lookup(
+            query,
+            pos=pos_filter,
+            mode=mode,
+            detailed=show_all,
+            kid_mode=kid_mode,
+        )
+        if (
+            not entry.found
+            and mode == "offline"
+            and not any(p.is_available() for p in self.orchestrator.dictionary_providers)
+        ):
+            self.console.print(
+                "[bold yellow]No offline dictionary dataset is installed yet.[/bold yellow]\n"
+                "Exit the REPL and run [bold cyan]wordshell setup --lite[/bold cyan] or "
+                "[bold cyan]wordshell setup --full[/bold cyan]."
+            )
+            return
         render_word_entry(entry, self.console, show_all_senses=show_all)
 
     def _parse_limit_and_clear(self, tokens: list[str]) -> tuple[int, bool] | None:
