@@ -9,7 +9,7 @@ APP_ATTRIBUTION = Attribution(
     license_name="MIT",
     license_url="https://opensource.org/licenses/MIT",
     source_url="https://github.com/devashish-sh/WordShell",
-    notes="Original application code (MIT License, subject to final licensing verification).",
+    notes="Original WordShell application code (MIT License).",
 )
 
 LIBRARY_ATTRIBUTIONS: list[Attribution] = [

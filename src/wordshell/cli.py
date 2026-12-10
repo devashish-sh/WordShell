@@ -15,6 +15,11 @@ from wordshell.ingestion.dataset_manager import DatasetError
 from wordshell.ingestion.kaikki_setup import setup_kaikki
 from wordshell.ingestion.oewn_setup import setup_oewn
 from wordshell.ingestion.tatoeba_setup import setup_tatoeba
+from wordshell.launcher import (
+    has_gui_display,
+    is_in_spawned_window,
+    launch_in_new_terminal,
+)
 from wordshell.providers.kaikki_provider import KaikkiProvider
 from wordshell.providers.oewn_provider import OEWNProvider
 from wordshell.providers.tatoeba_provider import TatoebaProvider
@@ -46,7 +51,7 @@ RESERVED_SUBCOMMANDS = frozenset(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="dictionary",
+        prog="wordshell",
         description=(
             "WordShell — Offline-first modular open-source terminal dictionary. "
             "Run with no arguments to open the interactive environment."
@@ -58,6 +63,19 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help="Override local data directory (default: XDG data dir or WORDSHELL_DATA_DIR).",
+    )
+    window_group = parser.add_mutually_exclusive_group()
+    window_group.add_argument(
+        "--new-window",
+        action="store_true",
+        help="Open interactive WordShell in a fresh terminal window (closes on exit).",
+    )
+    window_group.add_argument(
+        "--inline",
+        "--no-window",
+        action="store_true",
+        dest="inline",
+        help="Run interactive WordShell directly in the current terminal.",
     )
 
     subparsers = parser.add_subparsers(dest="command")
@@ -197,6 +215,9 @@ def _normalize_argv(argv: list[str]) -> list[str]:
         token = argv[idx]
         if token in ("-h", "--help", "--version"):
             return argv
+        if token in ("--inline", "--no-window", "--new-window"):
+            idx += 1
+            continue
         if token == "--data-dir":
             idx += 2
             continue
@@ -254,6 +275,19 @@ def run_cli(
     user_db, orchestrator, oewn = _build_runtime(paths)
 
     if args.command is None or args.command == "repl":
+        should_spawn_window = (
+            not args.inline
+            and not is_in_spawned_window()
+            and input_fn is None
+            and (args.new_window or (sys.stdin.isatty() and has_gui_display()))
+        )
+        if should_spawn_window:
+            target_cmd = [sys.executable, "-m", "wordshell", "--inline"]
+            if args.data_dir is not None:
+                target_cmd.extend(["--data-dir", str(args.data_dir)])
+            if launch_in_new_terminal(target_cmd, title="WordShell"):
+                return 0
+
         repl = DictionaryREPL(
             user_db=user_db,
             orchestrator=orchestrator,

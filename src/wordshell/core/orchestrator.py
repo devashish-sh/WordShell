@@ -104,8 +104,9 @@ class LookupOrchestrator:
                     senses.append(sense)
 
                 for pron in result.pronunciations:
-                    pkey = (pron.ipa, pron.variety)
-                    if pkey not in seen_pron:
+                    norm_ipa = pron.ipa.strip().strip("/[]")
+                    pkey = (norm_ipa, pron.variety)
+                    if norm_ipa and pkey not in seen_pron:
                         seen_pron.add(pkey)
                         if not pron.respelling and pron.ipa:
                             fmt = format_ipa_pronunciation(pron.ipa)
@@ -124,7 +125,7 @@ class LookupOrchestrator:
                 if result.attribution is not None:
                     attributions.append(result.attribution)
 
-        # Query dedicated example providers (e.g. Phase 3 Tatoeba) when available.
+        # Query dedicated example providers (e.g., Tatoeba) when available.
         external_examples: list[Example] = []
         if senses:
             for ex_provider in self.example_providers:

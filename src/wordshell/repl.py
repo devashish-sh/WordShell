@@ -1,4 +1,4 @@
-"""Interactive terminal REPL environment for WordShell v0.2."""
+"""Interactive terminal REPL environment for WordShell."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from rich.text import Text
 
 from wordshell import __version__
 from wordshell.core.orchestrator import LookupOrchestrator
+from wordshell.launcher import is_in_spawned_window
 from wordshell.providers.oewn_provider import OEWNProvider
 from wordshell.storage.user_db import UserDatabase
 from wordshell.ui.credits_view import render_credits, render_datasets
@@ -25,7 +26,7 @@ from wordshell.ui.history_view import (
 )
 from wordshell.ui.word_view import render_word_entry
 
-PROMPT_TEXT = "dictionary >> "
+PROMPT_TEXT = "wordshell >> "
 
 REPL_COMMANDS: list[tuple[str, str, str]] = [
     ("search <word>", "Look up a word (supports --pos <pos> and --all)", "search"),
@@ -400,6 +401,8 @@ class DictionaryREPL:
             reader = input_fn
 
         if show_banner:
+            if input_fn is None and is_in_spawned_window():
+                self.console.clear()
             self.render_banner()
 
         while True:

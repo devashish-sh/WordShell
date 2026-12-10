@@ -1,4 +1,4 @@
-"""Rich terminal rendering for WordShell v0.2.1 — single-panel document layout.
+"""Rich terminal rendering for WordShell — single-panel document layout.
 
 Design rules:
 - Exactly ONE outer Rich Panel surrounds the entire word entry.

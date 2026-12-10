@@ -186,7 +186,7 @@ class FakeDictionaryProvider:
 
 
 class FakeTatoebaProvider:
-    """Simulated Phase 3 Tatoeba provider verifying contributor attribution & priority."""
+    """In-memory Tatoeba provider fixture verifying contributor attribution & priority."""
 
     name = "tatoeba"
 

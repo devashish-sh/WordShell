@@ -6,7 +6,7 @@ import re
 
 from wordshell.models import Example, Sense, normalize_word
 
-# Source preference weights: Tatoeba (Phase 3) > Kaikki/Wiktionary (Phase 2) > OEWN (Phase 1).
+# Source preference weights: Tatoeba > Kaikki/Wiktionary > Open English WordNet.
 _SOURCE_WEIGHTS: dict[str, float] = {
     "tatoeba": 28.0,
     "wiktionary": 14.0,

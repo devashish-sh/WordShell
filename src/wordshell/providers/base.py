@@ -1,8 +1,8 @@
 """Abstract provider protocols for modular dictionary and example integrations.
 
-Phase 1 implements `OEWNProvider`. Phases 2–4 plug in Kaikki/Wiktionary,
-Tatoeba, and optional `sdcv` adapters against these exact protocols without
-altering the orchestrator or UI layers.
+WordShell ships with `OEWNProvider`, `KaikkiProvider`, and `TatoebaProvider`
+implementing these protocols; additional offline providers (such as an optional
+`sdcv` adapter) can plug in without modifying the orchestrator or UI layers.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ class DictionaryProvider(Protocol):
 
 @runtime_checkable
 class ExampleProvider(Protocol):
-    """Contract for dedicated contextual example corpora (e.g., Phase 3 Tatoeba)."""
+    """Contract for dedicated contextual example corpora (e.g., Tatoeba)."""
 
     @property
     def name(self) -> str: ...

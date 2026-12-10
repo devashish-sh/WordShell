@@ -136,3 +136,70 @@ def test_cli_setup_and_lookup_kaikki_offline(tmp_path: Path) -> None:
     assert "Podcast" in out
     assert "audio program" in out
     assert "Kaikki.org / Wiktionary" in out
+
+
+def test_kaikki_adj_pos_normalization_and_ipa_slash_dedup(
+    app_paths: AppPaths,
+    user_db: UserDatabase,
+    tmp_path: Path,
+) -> None:
+    from wordshell.models import Pronunciation, Sense
+    from wordshell.providers.base import ProviderResult
+
+    kaikki_gz = tmp_path / "adj.jsonl.gz"
+    with gzip.open(kaikki_gz, "wt", encoding="utf-8") as fh:
+        fh.write(
+            json.dumps(
+                {
+                    "word": "ephemeral",
+                    "lang_code": "en",
+                    "pos": "adj",
+                    "sounds": [{"ipa": "/ɛˈfɛ.mə.ɹəl/"}, {"ipa": "/əˈfɛ.mə.ɹəl/"}],
+                    "senses": [{"glosses": ["Lasting for a short period of time."]}],
+                }
+            )
+            + "\n"
+        )
+
+    setup_kaikki(app_paths, user_db, local_file=kaikki_gz, console=Console(record=True))
+    kaikki = KaikkiProvider(app_paths.kaikki_db_path)
+
+    class _UnslashedIPAProvider:
+        name = "oewn_mock"
+
+        def is_available(self) -> bool:
+            return True
+
+        def attribution(self):
+            return kaikki.attribution()
+
+        def lookup(self, word: str, *, pos: str | None = None) -> ProviderResult:
+            return ProviderResult(
+                headword="ephemeral",
+                lemma="ephemeral",
+                senses=[
+                    Sense(
+                        sense_id="oewn-e-1",
+                        pos="adjective",
+                        original_definition="lasting a very short time",
+                        source="Open English WordNet",
+                        license_name="CC BY 4.0",
+                    )
+                ],
+                pronunciations=[Pronunciation(ipa="ɛˈfɛ.mə.ɹəl", source="Open English WordNet")],
+                attribution=self.attribution(),
+            )
+
+        def suggest(self, word: str, *, limit: int = 5) -> list[str]:
+            return []
+
+    orch = LookupOrchestrator(
+        dictionary_providers=[_UnslashedIPAProvider(), kaikki],
+        user_db=user_db,
+    )
+    entry = orch.lookup("ephemeral")
+
+    # Kaikki "adj" must merge under the "adjective" POS group (never a separate "adj" group).
+    assert list(entry.senses_by_pos().keys()) == ["adjective"]
+    # Identical IPA with/without slashes must be deduplicated cleanly.
+    assert len(entry.pronunciations) == 2

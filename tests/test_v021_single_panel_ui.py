@@ -1,4 +1,4 @@
-"""Tests for WordShell v0.2.1 single-panel document-style terminal UI."""
+"""Tests for WordShell's single-panel document-style terminal UI."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def _assert_single_outer_panel_only(panel: Panel, rendered: str, max_width: int)
     assert isinstance(panel, Panel)
     assert isinstance(panel.renderable, Group)
     for child in panel.renderable.renderables:
-        assert not isinstance(child, Panel), "Nested Rich Panel objects are forbidden in v0.2.1"
+        assert not isinstance(child, Panel), "Nested Rich Panel objects are forbidden"
 
     # Visual verification: exactly one top-left/top-right/bottom-left/bottom-right rounded corner.
     assert rendered.count("╭") == 1

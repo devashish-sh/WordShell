@@ -1,4 +1,4 @@
-"""Tests for v0.2 per-sense grouping, zero synonym cross-contamination, and sense examples."""
+"""Tests for per-sense grouping, zero synonym cross-contamination, and sense examples."""
 
 from __future__ import annotations
 

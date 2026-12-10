@@ -25,7 +25,8 @@ def render_datasets(datasets: list[DatasetMeta], console: Console) -> None:
     if not datasets:
         console.print(
             "[yellow]No offline datasets installed yet. "
-            "Run `wordshell setup --lite` to install Open English WordNet.[/yellow]"
+            "Run `wordshell setup --lite` (OEWN) or `wordshell setup --full` "
+            "(OEWN + Kaikki + Tatoeba).[/yellow]"
         )
         return
 
@@ -92,6 +93,18 @@ def render_credits(datasets: list[DatasetMeta], console: Console) -> None:
             "-",
             "CC BY 4.0",
             "https://github.com/globalwordnet/english-wordnet\nhttps://creativecommons.org/licenses/by/4.0/",
+        )
+        ds_table.add_row(
+            "Kaikki.org / Wiktionary (not yet installed)",
+            "-",
+            "CC BY-SA 4.0 & GFDL",
+            "https://kaikki.org/dictionary/English/\nhttps://creativecommons.org/licenses/by-sa/4.0/",
+        )
+        ds_table.add_row(
+            "Tatoeba English (not yet installed)",
+            "-",
+            "CC BY 2.0 FR",
+            "https://tatoeba.org/\nhttps://creativecommons.org/licenses/by/2.0/fr/",
         )
     console.print(ds_table)
     console.print(

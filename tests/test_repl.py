@@ -1,4 +1,4 @@
-"""Tests for the interactive WordShell v0.2 REPL and backward-compatible CLI."""
+"""Tests for the interactive WordShell REPL and backward-compatible CLI."""
 
 from __future__ import annotations
 
