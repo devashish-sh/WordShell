@@ -3,14 +3,14 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "didicktionary"
+name = "wordshell"
 version = "1.0.0"
 description = "An offline-first, modular open-source terminal dictionary integrating WordNet, Wiktionary/Kaikki, and Tatoeba."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 authors = [
-    { name = "DiDicktionary Contributors" },
+    { name = "WordShell Contributors" },
 ]
 keywords = ["dictionary", "cli", "terminal", "offline", "wordnet", "rich", "sqlite"]
 classifiers = [
@@ -38,10 +38,13 @@ dev = [
     "ruff>=0.6.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/devashish-sh/WordShell"
+Repository = "https://github.com/devashish-sh/WordShell"
+
 [project.scripts]
-dictionary = "didicktionary.cli:main"
-didicktionary = "didicktionary.cli:main"
-ddict = "didicktionary.cli:main"
+wordshell = "wordshell.cli:main"
+dictionary = "wordshell.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

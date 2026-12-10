@@ -1,14 +1,14 @@
-"""Attribution and licensing registry for DiDicktionary components and datasets."""
+"""Attribution and licensing registry for WordShell components and datasets."""
 
 from __future__ import annotations
 
-from didicktionary.models import Attribution
+from wordshell.models import Attribution
 
 APP_ATTRIBUTION = Attribution(
-    source_name="DiDicktionary",
+    source_name="WordShell",
     license_name="MIT",
     license_url="https://opensource.org/licenses/MIT",
-    source_url="https://github.com/didicktionary/didicktionary",
+    source_url="https://github.com/devashish-sh/WordShell",
     notes="Original application code (MIT License, subject to final licensing verification).",
 )
 

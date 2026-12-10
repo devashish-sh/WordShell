@@ -13,7 +13,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from didicktionary.models import (
+from wordshell.models import (
     DatasetMeta,
     FavoriteRecord,
     HistoryRecord,
@@ -29,7 +29,7 @@ def _utc_now() -> str:
 
 
 class UserDatabase:
-    """Manages DiDicktionary's local `user_data.db` SQLite store."""
+    """Manages WordShell's local `user_data.db` SQLite store."""
 
     def __init__(self, db_path: Path) -> None:
         self.db_path = Path(db_path)

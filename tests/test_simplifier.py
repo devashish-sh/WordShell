@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from didicktionary.core.simplifier import AISimplificationProvider, DeterministicSimplifier
-from didicktionary.models import Sense
+from wordshell.core.simplifier import AISimplificationProvider, DeterministicSimplifier
+from wordshell.models import Sense
 
 
 class WorkingAISimplifier(AISimplificationProvider):

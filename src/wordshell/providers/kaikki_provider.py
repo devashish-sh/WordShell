@@ -9,9 +9,9 @@ import zlib
 from pathlib import Path
 from typing import Any
 
-from didicktionary.core.attribution import kaikki_attribution
-from didicktionary.core.pronunciation import format_ipa_pronunciation
-from didicktionary.models import (
+from wordshell.core.attribution import kaikki_attribution
+from wordshell.core.pronunciation import format_ipa_pronunciation
+from wordshell.models import (
     Attribution,
     Example,
     Pronunciation,
@@ -20,7 +20,7 @@ from didicktionary.models import (
     normalize_pos,
     normalize_word,
 )
-from didicktionary.providers.base import ProviderResult
+from wordshell.providers.base import ProviderResult
 
 KAIKKI_SOURCE_NAME = "Kaikki.org / Wiktionary"
 KAIKKI_LICENSE_NAME = "CC BY-SA 4.0 & GFDL"

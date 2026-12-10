@@ -28,8 +28,8 @@ from rich.progress import (
     TransferSpeedColumn,
 )
 
-from didicktionary.config import MIN_TATOEBA_DISK_BYTES, TATOEBA_EN_URLS, AppPaths
-from didicktionary.ingestion.dataset_manager import (
+from wordshell.config import MIN_TATOEBA_DISK_BYTES, TATOEBA_EN_URLS, AppPaths
+from wordshell.ingestion.dataset_manager import (
     DatabaseValidationError,
     DatasetError,
     compute_sha256,
@@ -38,8 +38,8 @@ from didicktionary.ingestion.dataset_manager import (
     validate_disk_space,
     verify_sha256,
 )
-from didicktionary.models import DatasetMeta
-from didicktionary.storage.user_db import UserDatabase
+from wordshell.models import DatasetMeta
+from wordshell.storage.user_db import UserDatabase
 
 DATASET_NAME = "tatoeba"
 TATOEBA_LICENSE_NAME = "CC BY 2.0 FR"

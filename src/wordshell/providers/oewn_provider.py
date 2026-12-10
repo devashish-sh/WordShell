@@ -9,9 +9,9 @@ from pathlib import Path
 import wn
 from wn import morphy
 
-from didicktionary.core.attribution import oewn_attribution
-from didicktionary.core.pronunciation import format_ipa_pronunciation
-from didicktionary.models import (
+from wordshell.core.attribution import oewn_attribution
+from wordshell.core.pronunciation import format_ipa_pronunciation
+from wordshell.models import (
     Attribution,
     Example,
     Pronunciation,
@@ -20,7 +20,7 @@ from didicktionary.models import (
     normalize_pos,
     normalize_word,
 )
-from didicktionary.providers.base import ProviderResult
+from wordshell.providers.base import ProviderResult
 
 OEWN_SOURCE_NAME = "Open English WordNet"
 OEWN_LICENSE_NAME = "CC BY 4.0"
@@ -82,7 +82,7 @@ class OEWNProvider:
         if not self.is_available():
             raise FileNotFoundError(
                 f"Open English WordNet database not found at '{self.db_path}'. "
-                "Run `didicktionary setup --lite` first."
+                "Run `wordshell setup --lite` first."
             )
         wn.config.data_directory = self.wn_dir
         if self._wordnet is None:

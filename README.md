@@ -16,8 +16,8 @@ into one clean single-panel terminal interface.
   - **Tatoeba English Corpus (`tatoeba_en.db`, CC BY 2.0 FR):** Over 2 million natural English
     example sentences indexed in SQLite FTS5 with mandatory contributor (`@username`) attribution
     and sense-aware contextual routing.
-- **Interactive Terminal Environment (`dictionary`):** Run `dictionary` (or `didicktionary` /
-  `ddict` with no arguments) to open a persistent REPL (`dictionary >> `) supporting `search`,
+- **Interactive Terminal Environment (`wordshell` / `dictionary`):** Run `wordshell` or
+  `dictionary` (with no arguments) to open a persistent REPL (`dictionary >> `) supporting `search`,
   `history`, `history-details`, `favorites`, `fav add|remove`, `datasets`, `credits`, `help`,
   `clear`, `exit`, `quit`, `Ctrl+C`, and `Ctrl+D`.
 - **Single-Panel Document-Style Word Presentation:** Every word lookup renders inside one outer
@@ -83,7 +83,7 @@ dictionary >> help
 dictionary >> exit
 ```
 
-### One-Shot CLI Mode (`dictionary`, `didicktionary`, `ddict`)
+### One-Shot CLI Mode (`wordshell`, `dictionary`)
 
 ```bash
 dictionary bank

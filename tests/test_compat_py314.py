@@ -37,7 +37,7 @@ def test_rich_compatibility() -> None:
     table.add_column("Word")
     table.add_column("Simple Meaning")
     table.add_row("ephemeral", "Lasting a very short time")
-    console.print(Panel(table, title="DiDicktionary"))
+    console.print(Panel(table, title="WordShell"))
     rendered = console.export_text()
-    assert "DiDicktionary" in rendered
+    assert "WordShell" in rendered
     assert "ephemeral" in rendered

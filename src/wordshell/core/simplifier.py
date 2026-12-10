@@ -15,7 +15,7 @@ import re
 from abc import ABC, abstractmethod
 from typing import Protocol, runtime_checkable
 
-from didicktionary.models import Sense, SimpleExplanation
+from wordshell.models import Sense, SimpleExplanation
 
 _SKIP_TAG_KEYWORDS = frozenset({"archaic", "obsolete", "dated", "historical", "rare"})
 _FORM_OF_PREFIX = re.compile(

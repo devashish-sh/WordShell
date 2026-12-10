@@ -1,1 +1,1 @@
-"""Automated test suite for DiDicktionary."""
+"""Automated test suite for WordShell."""

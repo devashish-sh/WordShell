@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from didicktionary.core.orchestrator import LookupOrchestrator
-from didicktionary.storage.user_db import UserDatabase
 from tests.conftest import FakeDictionaryProvider, FakeTatoebaProvider
+from wordshell.core.orchestrator import LookupOrchestrator
+from wordshell.storage.user_db import UserDatabase
 
 
 def test_polysemous_word_preserves_distinct_senses_and_pos(

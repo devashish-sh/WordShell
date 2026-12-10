@@ -8,18 +8,18 @@ from pathlib import Path
 import pytest
 from rich.console import Console
 
-from didicktionary.cli import run_cli
-from didicktionary.config import resolve_app_paths
-from didicktionary.core.orchestrator import LookupOrchestrator
-from didicktionary.providers.oewn_provider import OEWNProvider
-from didicktionary.storage.user_db import UserDatabase
+from wordshell.cli import run_cli
+from wordshell.config import resolve_app_paths
+from wordshell.core.orchestrator import LookupOrchestrator
+from wordshell.providers.oewn_provider import OEWNProvider
+from wordshell.storage.user_db import UserDatabase
 
 
 def _installed_wn_dir() -> Path | None:
     paths = resolve_app_paths()
     if paths.wn_db_path.exists() and paths.wn_db_path.stat().st_size > 0:
         return paths.wn_dir
-    env_dir = os.environ.get("DIDICKTIONARY_TEST_WN_DIR")
+    env_dir = os.environ.get("WORDSHELL_TEST_WN_DIR")
     if env_dir:
         candidate = Path(env_dir)
         if (candidate / "wn.db").exists():

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from didicktionary.core.pronunciation import format_ipa_pronunciation
+from wordshell.core.pronunciation import format_ipa_pronunciation
 
 
 def test_one_syllable_words_are_never_artificially_split() -> None:

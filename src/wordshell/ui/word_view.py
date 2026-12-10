@@ -1,4 +1,4 @@
-"""Rich terminal rendering for DiDicktionary v0.2.1 — single-panel document layout.
+"""Rich terminal rendering for WordShell v0.2.1 — single-panel document layout.
 
 Design rules:
 - Exactly ONE outer Rich Panel surrounds the entire word entry.
@@ -21,10 +21,10 @@ from rich.rule import Rule
 from rich.table import Table
 from rich.text import Text
 
-from didicktionary.core.pronunciation import format_ipa_pronunciation
-from didicktionary.core.simplifier import generate_meaning_label, simplify_sense_definition
-from didicktionary.models import Example, Pronunciation, Sense, WordEntry
-from didicktionary.ui.theme import pos_style
+from wordshell.core.pronunciation import format_ipa_pronunciation
+from wordshell.core.simplifier import generate_meaning_label, simplify_sense_definition
+from wordshell.models import Example, Pronunciation, Sense, WordEntry
+from wordshell.ui.theme import pos_style
 
 # Human-friendly domain labels for WordNet lexicographer files (lexfile).
 _LEXFILE_LABELS: dict[str, str] = {
@@ -162,7 +162,7 @@ def build_word_panel(
             body.append(", ".join(entry.suggestions), style="cyan")
         return Panel(
             body,
-            title="[bold]DiDicktionary[/bold]",
+            title="[bold]WordShell[/bold]",
             border_style="yellow",
             padding=(1, 2),
         )
@@ -360,7 +360,7 @@ def build_word_panel(
 
     return Panel(
         Group(*blocks),
-        title="[bold cyan]DiDicktionary[/bold cyan]",
+        title="[bold cyan]WordShell[/bold cyan]",
         border_style="cyan",
         padding=(1, 2),
     )

@@ -6,7 +6,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-APP_NAME = "didicktionary"
+APP_NAME = "wordshell"
 DEFAULT_OEWN_VERSION = "2025+"
 FALLBACK_OEWN_VERSION = "2024"
 MIN_OEWN_DISK_BYTES = 150 * 1024 * 1024  # 150 MiB safety margin for download + SQLite build
@@ -24,7 +24,7 @@ TATOEBA_EN_URLS: tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class AppPaths:
-    """Resolved filesystem paths for DiDicktionary.
+    """Resolved filesystem paths for WordShell.
 
     Each upstream dataset is isolated in its own directory and SQLite file so
     individual dataset licenses remain cleanly separated from user data.
@@ -91,7 +91,7 @@ def resolve_app_paths(data_dir: Path | None = None, config_dir: Path | None = No
     """Resolve data and config paths respecting env overrides and XDG defaults."""
     explicit_data_dir = data_dir is not None
     if data_dir is None:
-        env_data = os.environ.get("DIDICKTIONARY_DATA_DIR")
+        env_data = os.environ.get("WORDSHELL_DATA_DIR")
         if env_data:
             data_dir = Path(env_data).expanduser()
             explicit_data_dir = True
@@ -101,7 +101,7 @@ def resolve_app_paths(data_dir: Path | None = None, config_dir: Path | None = No
             data_dir = base / APP_NAME
 
     if config_dir is None:
-        env_config = os.environ.get("DIDICKTIONARY_CONFIG_DIR")
+        env_config = os.environ.get("WORDSHELL_CONFIG_DIR")
         if env_config:
             config_dir = Path(env_config).expanduser()
         elif explicit_data_dir:

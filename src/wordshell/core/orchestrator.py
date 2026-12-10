@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-from didicktionary.core.attribution import deduplicate_attributions
-from didicktionary.core.examples import ContextualExampleRanker
-from didicktionary.core.pronunciation import format_ipa_pronunciation
-from didicktionary.core.simplifier import (
+from wordshell.core.attribution import deduplicate_attributions
+from wordshell.core.examples import ContextualExampleRanker
+from wordshell.core.pronunciation import format_ipa_pronunciation
+from wordshell.core.simplifier import (
     DeterministicSimplifier,
     SimplificationProvider,
     generate_meaning_label,
     simplify_sense_definition,
 )
-from didicktionary.models import (
+from wordshell.models import (
     Attribution,
     Example,
     Pronunciation,
@@ -20,8 +20,8 @@ from didicktionary.models import (
     normalize_pos,
     normalize_word,
 )
-from didicktionary.providers.base import DictionaryProvider, ExampleProvider
-from didicktionary.storage.user_db import UserDatabase
+from wordshell.providers.base import DictionaryProvider, ExampleProvider
+from wordshell.storage.user_db import UserDatabase
 
 
 class LookupOrchestrator:
@@ -224,7 +224,7 @@ class LookupOrchestrator:
         lemma: str,
     ) -> None:
         """Route external examples strictly to the sense whose gloss/synonyms they match."""
-        from didicktionary.core.examples import _content_tokens
+        from wordshell.core.examples import _content_tokens
 
         exclude = {headword.lower(), lemma.lower(), headword.lower()[:5], lemma.lower()[:5]}
         sense_contexts: list[tuple[Sense, set[str]]] = []

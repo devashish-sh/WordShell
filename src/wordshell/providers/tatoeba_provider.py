@@ -5,8 +5,8 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from didicktionary.core.attribution import tatoeba_attribution
-from didicktionary.models import Attribution, Example
+from wordshell.core.attribution import tatoeba_attribution
+from wordshell.models import Attribution, Example
 
 TATOEBA_SOURCE_NAME = "Tatoeba"
 TATOEBA_LICENSE_NAME = "CC BY 2.0 FR"

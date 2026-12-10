@@ -29,8 +29,8 @@ from rich.progress import (
     TransferSpeedColumn,
 )
 
-from didicktionary.config import KAIKKI_EN_URLS, MIN_KAIKKI_DISK_BYTES, AppPaths
-from didicktionary.ingestion.dataset_manager import (
+from wordshell.config import KAIKKI_EN_URLS, MIN_KAIKKI_DISK_BYTES, AppPaths
+from wordshell.ingestion.dataset_manager import (
     DatabaseValidationError,
     DatasetError,
     compute_sha256,
@@ -39,8 +39,8 @@ from didicktionary.ingestion.dataset_manager import (
     validate_disk_space,
     verify_sha256,
 )
-from didicktionary.models import DatasetMeta, normalize_pos, normalize_word
-from didicktionary.storage.user_db import UserDatabase
+from wordshell.models import DatasetMeta, normalize_pos, normalize_word
+from wordshell.storage.user_db import UserDatabase
 
 DATASET_NAME = "kaikki"
 KAIKKI_LICENSE_NAME = "CC BY-SA 4.0 & GFDL"

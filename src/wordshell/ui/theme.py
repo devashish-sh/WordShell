@@ -1,4 +1,4 @@
-"""Shared visual styling constants for DiDicktionary's Rich terminal UI."""
+"""Shared visual styling constants for WordShell's Rich terminal UI."""
 
 from __future__ import annotations
 

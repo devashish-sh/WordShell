@@ -6,7 +6,7 @@ from rich import box
 from rich.console import Console
 from rich.table import Table
 
-from didicktionary.models import FavoriteRecord, HistoryRecord
+from wordshell.models import FavoriteRecord, HistoryRecord
 
 
 def build_simple_history_table(records: list[HistoryRecord]) -> Table:
@@ -93,6 +93,6 @@ def build_favorites_table(records: list[FavoriteRecord]) -> Table:
 
 def render_favorites(records: list[FavoriteRecord], console: Console) -> None:
     if not records:
-        console.print("[dim]No favorites saved yet. Use `didicktionary fav add <word>`.[/dim]")
+        console.print("[dim]No favorites saved yet. Use `wordshell fav add <word>`.[/dim]")
         return
     console.print(build_favorites_table(records))

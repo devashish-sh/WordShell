@@ -9,15 +9,15 @@ from pathlib import Path
 
 from rich.console import Console
 
-from didicktionary.cli import run_cli
-from didicktionary.config import AppPaths
-from didicktionary.core.orchestrator import LookupOrchestrator
-from didicktionary.ingestion.kaikki_setup import setup_kaikki
-from didicktionary.ingestion.tatoeba_setup import setup_tatoeba
-from didicktionary.providers.kaikki_provider import KaikkiProvider
-from didicktionary.providers.tatoeba_provider import TatoebaProvider
-from didicktionary.storage.user_db import UserDatabase
-from didicktionary.ui.word_view import build_word_panel
+from wordshell.cli import run_cli
+from wordshell.config import AppPaths
+from wordshell.core.orchestrator import LookupOrchestrator
+from wordshell.ingestion.kaikki_setup import setup_kaikki
+from wordshell.ingestion.tatoeba_setup import setup_tatoeba
+from wordshell.providers.kaikki_provider import KaikkiProvider
+from wordshell.providers.tatoeba_provider import TatoebaProvider
+from wordshell.storage.user_db import UserDatabase
+from wordshell.ui.word_view import build_word_panel
 
 
 def _write_sample_tatoeba_bz2(path: Path) -> Path:

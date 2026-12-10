@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from didicktionary.core.examples import ContextualExampleRanker
-from didicktionary.models import Example, Sense, SenseRelations
+from wordshell.core.examples import ContextualExampleRanker
+from wordshell.models import Example, Sense, SenseRelations
 
 
 def test_word_boundary_prevents_substring_false_positive() -> None:

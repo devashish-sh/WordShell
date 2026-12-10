@@ -1,4 +1,4 @@
-"""Shared pytest fixtures for DiDicktionary tests."""
+"""Shared pytest fixtures for WordShell tests."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from didicktionary.config import AppPaths
-from didicktionary.models import (
+from wordshell.config import AppPaths
+from wordshell.models import (
     Attribution,
     Example,
     Pronunciation,
@@ -15,8 +15,8 @@ from didicktionary.models import (
     SenseRelations,
     normalize_word,
 )
-from didicktionary.providers.base import ProviderResult
-from didicktionary.storage.user_db import UserDatabase
+from wordshell.providers.base import ProviderResult
+from wordshell.storage.user_db import UserDatabase
 
 
 @pytest.fixture

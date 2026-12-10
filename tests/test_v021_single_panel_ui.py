@@ -1,4 +1,4 @@
-"""Tests for DiDicktionary v0.2.1 single-panel document-style terminal UI."""
+"""Tests for WordShell v0.2.1 single-panel document-style terminal UI."""
 
 from __future__ import annotations
 
@@ -10,9 +10,10 @@ from rich.console import Console, Group
 from rich.panel import Panel
 from rich.table import Table
 
-from didicktionary.config import resolve_app_paths
-from didicktionary.core.orchestrator import LookupOrchestrator
-from didicktionary.models import (
+from tests.conftest import FakeDictionaryProvider, FakeTatoebaProvider
+from wordshell.config import resolve_app_paths
+from wordshell.core.orchestrator import LookupOrchestrator
+from wordshell.models import (
     Attribution,
     Example,
     Pronunciation,
@@ -20,17 +21,16 @@ from didicktionary.models import (
     SenseRelations,
     WordEntry,
 )
-from didicktionary.providers.oewn_provider import OEWNProvider
-from didicktionary.storage.user_db import UserDatabase
-from didicktionary.ui.word_view import build_word_panel, render_word_entry
-from tests.conftest import FakeDictionaryProvider, FakeTatoebaProvider
+from wordshell.providers.oewn_provider import OEWNProvider
+from wordshell.storage.user_db import UserDatabase
+from wordshell.ui.word_view import build_word_panel, render_word_entry
 
 
 def _installed_wn_dir() -> Path | None:
     paths = resolve_app_paths()
     if paths.wn_db_path.exists() and paths.wn_db_path.stat().st_size > 0:
         return paths.wn_dir
-    env_dir = os.environ.get("DIDICKTIONARY_TEST_WN_DIR")
+    env_dir = os.environ.get("WORDSHELL_TEST_WN_DIR")
     if env_dir and (Path(env_dir) / "wn.db").exists():
         return Path(env_dir)
     return None

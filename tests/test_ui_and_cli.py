@@ -6,15 +6,15 @@ from pathlib import Path
 
 from rich.console import Console
 
-from didicktionary.cli import run_cli
-from didicktionary.core.orchestrator import LookupOrchestrator
-from didicktionary.storage.user_db import UserDatabase
-from didicktionary.ui.history_view import (
+from tests.conftest import FakeDictionaryProvider, FakeTatoebaProvider
+from wordshell.cli import run_cli
+from wordshell.core.orchestrator import LookupOrchestrator
+from wordshell.storage.user_db import UserDatabase
+from wordshell.ui.history_view import (
     build_detailed_history_table,
     build_simple_history_table,
 )
-from didicktionary.ui.word_view import render_word_entry
-from tests.conftest import FakeDictionaryProvider, FakeTatoebaProvider
+from wordshell.ui.word_view import render_word_entry
 
 
 def test_default_history_table_strictly_contains_only_word_and_simple_meaning(
@@ -58,7 +58,7 @@ def test_word_card_renders_all_sections_and_attribution(
     output = console.export_text()
     flat_output = " ".join(output.replace("│", " ").split())
 
-    assert "DiDicktionary" in output
+    assert "WordShell" in output
     assert "Bank" in output
     assert "NOUN · VERB" in output
     assert "Other representations of the same word" in output
@@ -116,7 +116,7 @@ def test_cli_history_history_details_fav_and_credits(tmp_path: Path) -> None:
     c_cred = Console(record=True, width=100)
     assert run_cli(["--data-dir", str(data_dir), "credits"], console=c_cred) == 0
     cred_text = c_cred.export_text()
-    assert "DiDicktionary" in cred_text
+    assert "WordShell" in cred_text
     assert "MIT" in cred_text
     assert "CC BY 4.0" in cred_text
 

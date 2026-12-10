@@ -1,4 +1,4 @@
-"""Interactive terminal REPL environment for DiDicktionary v0.2."""
+"""Interactive terminal REPL environment for WordShell v0.2."""
 
 from __future__ import annotations
 
@@ -13,17 +13,17 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from didicktionary import __version__
-from didicktionary.core.orchestrator import LookupOrchestrator
-from didicktionary.providers.oewn_provider import OEWNProvider
-from didicktionary.storage.user_db import UserDatabase
-from didicktionary.ui.credits_view import render_credits, render_datasets
-from didicktionary.ui.history_view import (
+from wordshell import __version__
+from wordshell.core.orchestrator import LookupOrchestrator
+from wordshell.providers.oewn_provider import OEWNProvider
+from wordshell.storage.user_db import UserDatabase
+from wordshell.ui.credits_view import render_credits, render_datasets
+from wordshell.ui.history_view import (
     render_detailed_history,
     render_favorites,
     render_simple_history,
 )
-from didicktionary.ui.word_view import render_word_entry
+from wordshell.ui.word_view import render_word_entry
 
 PROMPT_TEXT = "dictionary >> "
 
@@ -38,7 +38,7 @@ REPL_COMMANDS: list[tuple[str, str, str]] = [
     ("credits", "Display open-source attributions and license info", "credits"),
     ("help", "Show available commands (or `help <command>`)", "help"),
     ("clear", "Clear the terminal screen", "clear"),
-    ("exit / quit", "Leave the interactive DiDicktionary environment", "exit"),
+    ("exit / quit", "Leave the interactive WordShell environment", "exit"),
 ]
 
 _KNOWN_COMMAND_NAMES = sorted(
@@ -68,7 +68,7 @@ def _try_enable_readline() -> None:
 
 
 class DictionaryREPL:
-    """Persistent interactive terminal environment for DiDicktionary."""
+    """Persistent interactive terminal environment for WordShell."""
 
     def __init__(
         self,
@@ -85,7 +85,7 @@ class DictionaryREPL:
 
     def render_banner(self) -> None:
         banner = Text()
-        banner.append(f"DiDicktionary v{__version__}\n", style="bold bright_cyan")
+        banner.append(f"WordShell v{__version__}\n", style="bold bright_cyan")
         banner.append("Your Personal Vocabulary Companion\n", style="italic white")
         banner.append(
             "\nType `search <word>` to look up a word, `help` for commands, or `exit` to quit.",
@@ -332,7 +332,7 @@ class DictionaryREPL:
         args = tokens[1:]
 
         if cmd in ("exit", "quit"):
-            self.console.print("[dim]Goodbye! Happy learning with DiDicktionary.[/dim]")
+            self.console.print("[dim]Goodbye! Happy learning with WordShell.[/dim]")
             return False
 
         if cmd == "clear":
@@ -409,7 +409,7 @@ class DictionaryREPL:
                 self.console.print("\n[dim]^C — type 'exit' or 'quit' to leave.[/dim]")
                 continue
             except EOFError:
-                self.console.print("\n[dim]Goodbye! Happy learning with DiDicktionary.[/dim]")
+                self.console.print("\n[dim]Goodbye! Happy learning with WordShell.[/dim]")
                 return 0
 
             try:

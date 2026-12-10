@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from didicktionary.ingestion.dataset_manager import (
+from wordshell.ingestion.dataset_manager import (
     ChecksumMismatchError,
     DatabaseValidationError,
     InsufficientDiskSpaceError,
@@ -78,7 +78,7 @@ def test_resumable_download_and_checksum_verification(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    payload = b"DiDicktionary-test-payload-" * 5000  # ~135 KiB
+    payload = b"WordShell-test-payload-" * 5000  # ~135 KiB
     expected_sha = hashlib.sha256(payload).hexdigest()
     monkeypatch.setattr(urllib.request, "urlopen", _make_range_opener(payload))
 

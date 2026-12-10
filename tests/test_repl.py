@@ -1,4 +1,4 @@
-"""Tests for the interactive DiDicktionary v0.2 REPL and backward-compatible CLI."""
+"""Tests for the interactive WordShell v0.2 REPL and backward-compatible CLI."""
 
 from __future__ import annotations
 
@@ -6,12 +6,12 @@ from pathlib import Path
 
 from rich.console import Console
 
-from didicktionary.cli import run_cli
-from didicktionary.core.orchestrator import LookupOrchestrator
-from didicktionary.providers.oewn_provider import OEWNProvider
-from didicktionary.repl import DictionaryREPL
-from didicktionary.storage.user_db import UserDatabase
 from tests.conftest import FakeDictionaryProvider, FakeTatoebaProvider
+from wordshell.cli import run_cli
+from wordshell.core.orchestrator import LookupOrchestrator
+from wordshell.providers.oewn_provider import OEWNProvider
+from wordshell.repl import DictionaryREPL
+from wordshell.storage.user_db import UserDatabase
 
 
 def _make_repl(
@@ -61,7 +61,7 @@ def test_repl_full_interactive_session_commands(
     assert rc == 0
 
     output = console.export_text()
-    assert "DiDicktionary v1.0.0" in output
+    assert "WordShell v1.0.0" in output
     assert "Your Personal Vocabulary Companion" in output
     assert "Bank" in output
     assert "Search History" in output
@@ -128,7 +128,7 @@ def test_cli_no_args_launches_repl_and_preserves_one_shot_commands(tmp_path: Pat
     )
     assert rc == 0
     out = console.export_text()
-    assert "DiDicktionary v1.0.0" in out
+    assert "WordShell v1.0.0" in out
     assert "Your Personal Vocabulary Companion" in out
 
     # One-shot `favorites` command also works cleanly.

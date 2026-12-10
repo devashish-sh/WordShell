@@ -1,4 +1,4 @@
-"""Domain data models for DiDicktionary."""
+"""Domain data models for WordShell."""
 
 from __future__ import annotations
 

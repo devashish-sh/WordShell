@@ -19,21 +19,21 @@ from rich.progress import (
     TransferSpeedColumn,
 )
 
-from didicktionary.config import (
+from wordshell.config import (
     DEFAULT_OEWN_VERSION,
     FALLBACK_OEWN_VERSION,
     MIN_OEWN_DISK_BYTES,
     AppPaths,
 )
-from didicktionary.ingestion.dataset_manager import (
+from wordshell.ingestion.dataset_manager import (
     DatabaseValidationError,
     DatasetError,
     download_resumable,
     safe_replace_database,
     validate_disk_space,
 )
-from didicktionary.models import DatasetMeta
-from didicktionary.storage.user_db import UserDatabase
+from wordshell.models import DatasetMeta
+from wordshell.storage.user_db import UserDatabase
 
 DATASET_NAME = "oewn"
 OEWN_LICENSE_NAME = "CC BY 4.0"

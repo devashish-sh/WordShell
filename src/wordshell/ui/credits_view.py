@@ -8,8 +8,8 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from didicktionary.core.attribution import APP_ATTRIBUTION, LIBRARY_ATTRIBUTIONS
-from didicktionary.models import DatasetMeta
+from wordshell.core.attribution import APP_ATTRIBUTION, LIBRARY_ATTRIBUTIONS
+from wordshell.models import DatasetMeta
 
 
 def _fmt_size(num_bytes: int) -> str:
@@ -25,7 +25,7 @@ def render_datasets(datasets: list[DatasetMeta], console: Console) -> None:
     if not datasets:
         console.print(
             "[yellow]No offline datasets installed yet. "
-            "Run `didicktionary setup --lite` to install Open English WordNet.[/yellow]"
+            "Run `wordshell setup --lite` to install Open English WordNet.[/yellow]"
         )
         return
 
@@ -97,7 +97,7 @@ def render_credits(datasets: list[DatasetMeta], console: Console) -> None:
     console.print(
         Text(
             "Policy: Each dataset is stored in its own local SQLite database and composed only "
-            "at runtime; DiDicktionary never redistributes merged derivative databases.",
+            "at runtime; WordShell never redistributes merged derivative databases.",
             style="dim italic",
         )
     )

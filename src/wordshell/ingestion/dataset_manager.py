@@ -98,7 +98,7 @@ def download_resumable(
     required_bytes: int | None = None,
     progress_callback: ProgressCallback | None = None,
     timeout: float = 60.0,
-    user_agent: str = "DiDicktionary/1.0.0 (+https://github.com/didicktionary/didicktionary)",
+    user_agent: str = "WordShell/1.0.0 (+https://github.com/devashish-sh/WordShell)",
 ) -> DownloadResult:
     """Download `url` to `dest_path` with HTTP Range resume and SHA-256 verification.
 

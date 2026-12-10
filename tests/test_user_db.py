@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from didicktionary.models import DatasetMeta, Sense, SimpleExplanation, WordEntry
-from didicktionary.storage.user_db import UserDatabase
+from wordshell.models import DatasetMeta, Sense, SimpleExplanation, WordEntry
+from wordshell.storage.user_db import UserDatabase
 
 
 def test_history_upsert_and_lookup_count(user_db: UserDatabase) -> None:

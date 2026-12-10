@@ -1,4 +1,4 @@
-"""argparse CLI entry point for DiDicktionary."""
+"""argparse CLI entry point for WordShell."""
 
 from __future__ import annotations
 
@@ -8,25 +8,25 @@ from pathlib import Path
 
 from rich.console import Console
 
-from didicktionary import __version__
-from didicktionary.config import DEFAULT_OEWN_VERSION, AppPaths, resolve_app_paths
-from didicktionary.core.orchestrator import LookupOrchestrator
-from didicktionary.ingestion.dataset_manager import DatasetError
-from didicktionary.ingestion.kaikki_setup import setup_kaikki
-from didicktionary.ingestion.oewn_setup import setup_oewn
-from didicktionary.ingestion.tatoeba_setup import setup_tatoeba
-from didicktionary.providers.kaikki_provider import KaikkiProvider
-from didicktionary.providers.oewn_provider import OEWNProvider
-from didicktionary.providers.tatoeba_provider import TatoebaProvider
-from didicktionary.repl import DictionaryREPL
-from didicktionary.storage.user_db import UserDatabase
-from didicktionary.ui.credits_view import render_credits, render_datasets
-from didicktionary.ui.history_view import (
+from wordshell import __version__
+from wordshell.config import DEFAULT_OEWN_VERSION, AppPaths, resolve_app_paths
+from wordshell.core.orchestrator import LookupOrchestrator
+from wordshell.ingestion.dataset_manager import DatasetError
+from wordshell.ingestion.kaikki_setup import setup_kaikki
+from wordshell.ingestion.oewn_setup import setup_oewn
+from wordshell.ingestion.tatoeba_setup import setup_tatoeba
+from wordshell.providers.kaikki_provider import KaikkiProvider
+from wordshell.providers.oewn_provider import OEWNProvider
+from wordshell.providers.tatoeba_provider import TatoebaProvider
+from wordshell.repl import DictionaryREPL
+from wordshell.storage.user_db import UserDatabase
+from wordshell.ui.credits_view import render_credits, render_datasets
+from wordshell.ui.history_view import (
     render_detailed_history,
     render_favorites,
     render_simple_history,
 )
-from didicktionary.ui.word_view import render_word_entry
+from wordshell.ui.word_view import render_word_entry
 
 RESERVED_SUBCOMMANDS = frozenset(
     {
@@ -48,7 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="dictionary",
         description=(
-            "DiDicktionary — Offline-first modular open-source terminal dictionary. "
+            "WordShell — Offline-first modular open-source terminal dictionary. "
             "Run with no arguments to open the interactive environment."
         ),
     )
@@ -57,7 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--data-dir",
         type=Path,
         default=None,
-        help="Override local data directory (default: XDG data dir or DIDICKTIONARY_DATA_DIR).",
+        help="Override local data directory (default: XDG data dir or WORDSHELL_DATA_DIR).",
     )
 
     subparsers = parser.add_subparsers(dest="command")
@@ -124,7 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("favorites", help="List all favorite words.")
 
     # repl (explicit interactive mode)
-    subparsers.add_parser("repl", help="Start the interactive DiDicktionary environment.")
+    subparsers.add_parser("repl", help="Start the interactive WordShell environment.")
 
     # setup
     p_setup = subparsers.add_parser(
@@ -187,7 +187,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _normalize_argv(argv: list[str]) -> list[str]:
-    """Allow `didicktionary <word>` as a direct shortcut for `didicktionary lookup <word>`."""
+    """Allow `wordshell <word>` as a direct shortcut for `wordshell lookup <word>`."""
     if not argv:
         return argv
 

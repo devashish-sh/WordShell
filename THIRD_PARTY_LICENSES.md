@@ -1,6 +1,6 @@
 # Third-Party Software Licenses
 
-DiDicktionary's original application code is licensed under the MIT License (`LICENSE`), subject to
+WordShell's original application code is licensed under the MIT License (`LICENSE`), subject to
 final licensing verification. Below are the licenses of all direct and transitive runtime Python
 dependencies used in Phase 1.
 
@@ -28,7 +28,7 @@ dependencies used in Phase 1.
 
 ## Explicitly Excluded from Runtime Imports
 
-- **PyGlossary** (`GPL-3.0-or-later`): Not imported or bundled in DiDicktionary to avoid strong
+- **PyGlossary** (`GPL-3.0-or-later`): Not imported or bundled in WordShell to avoid strong
   copyleft obligations on the MIT-licensed codebase.
 - **Tatoeba Web (`tatoeba2`)** (`AGPL-3.0`): Never imported or copied; only raw open data exports
   are consumed in Phase 3.
